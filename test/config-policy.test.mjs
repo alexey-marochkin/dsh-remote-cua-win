@@ -37,7 +37,7 @@ test('resolveTargetConfig и parseCliArgs корректно обрабатыв�
   assert.equal(resolved.auth, 'Kerberos');
   assert.equal(
     resolved.credentialPath,
-    path.join(fakeEnv.LOCALAPPDATA, 'DevOS\\remote-cua\\credentials\\srv01.xml')
+    `${fakeEnv.LOCALAPPDATA}\\DevOS\\remote-cua\\credentials\\srv01.xml`
   );
 
   const cliArgs = buildCliArgsFromTarget(resolved);
@@ -101,8 +101,18 @@ test('DSH-плагин: Config Schemastery, multi-host, buildBridgeConfig и п�
   assert.deepEqual(defaultCfg.additionalHosts, []);
 
   let loggedInfo = '';
-  await apply({ logger: { info: (m) => { loggedInfo = m; } } }, defaultCfg);
-  assert.match(loggedInfo, /не настроен/i);
+  let loggedWarn = '';
+  await apply({
+    logger: {
+      info: (m) => { loggedInfo = m; },
+      warn: (m) => { loggedWarn = m; },
+    },
+  }, defaultCfg);
+  if (process.platform === 'win32') {
+    assert.match(loggedInfo, /не настроен/i);
+  } else {
+    assert.match(loggedWarn, /только на Windows/i);
+  }
 
   const multiCfg = Config({
     host: '10.10.0.10',
