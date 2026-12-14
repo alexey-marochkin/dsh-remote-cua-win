@@ -114,6 +114,13 @@ export function buildBridgeConfig(target, globalCfg = {}) {
  * Точка входа Cordis-плагина в DeepSeek Harness.
  */
 export async function apply(ctx, config) {
+  if (process.platform !== 'win32') {
+    ctx.logger?.warn?.(
+      `dsh-remote-cua-win: клиентский транспорт WinRM/PSRP в v1 работает только на Windows (текущая ОС: ${process.platform}).`
+    );
+    return;
+  }
+
   const targets = collectConfiguredTargets(config);
   if (targets.length === 0) {
     ctx.logger?.info?.(
