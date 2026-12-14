@@ -86,8 +86,9 @@ npx -y --package=@devos-dsh/dsh-remote-cua-win dsh-remote-cua-cred test --name p
 
 ### Option A: Install as a DSH Plugin (Recommended)
 1. Add/use the Developer OS catalog in DSH: `https://devos.aicent.ru/dsh-plugins/index.json` (or install via `dsh plugin install @devos-dsh/dsh-remote-cua-win`).
-2. In **Settings → Plugins → Remote Computer Use (Windows)** configure `host`, `serverName` (1–32 chars `[A-Za-z0-9_-]`), optional `credentialPath`, and optional `additionalHosts`.
-3. Keep `toolLoading: eager` (default) for full compatibility with `antigravity-acp`.
+2. Open **Settings → Connections → Remote Windows Control** (or the plugin card under **Plugins → Installed → `@devos-dsh/dsh-remote-cua-win`**) and add one or more Windows hosts (`host`, `serverName` 1–32 chars `[A-Za-z0-9_-]`, WinRM port/TLS/auth, and optional DPAPI `credentialPath`).
+3. Directly in the UI you can test WinRM connectivity (**Test**), encrypt a new Windows DPAPI credential file, review or revoke app consent policies, and copy the remote host installer command.
+4. Click **Save** and keep `toolLoading: eager` (default) for full compatibility with `antigravity-acp` (open a new chat so new/renamed MCP servers are picked up).
 
 ### Option B: Add Manually as a Custom MCP Server
 Under **Plugins → Connectors → Custom MCP Servers → + Add MCP Server**:

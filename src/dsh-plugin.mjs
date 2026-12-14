@@ -15,6 +15,7 @@ import {
   SUPPORTED_TOOL_LOADING,
   SUPPORTED_TRANSPORTS,
 } from './config.mjs';
+import { registerHostApi } from './host-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const MCP_CLI_ENTRY = path.resolve(__dirname, '..', 'bin', 'dsh-remote-cua-mcp.mjs');
@@ -114,6 +115,8 @@ export function buildBridgeConfig(target, globalCfg = {}) {
  * Точка входа Cordis-плагина в DeepSeek Harness.
  */
 export async function apply(ctx, config) {
+  registerHostApi(ctx, config);
+
   if (process.platform !== 'win32') {
     ctx.logger?.warn?.(
       `dsh-remote-cua-win: клиентский транспорт WinRM/PSRP в v1 работает только на Windows (текущая ОС: ${process.platform}).`

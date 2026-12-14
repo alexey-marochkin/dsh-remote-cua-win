@@ -145,13 +145,13 @@ npx -y --package=@devos-dsh/dsh-remote-cua-win dsh-remote-cua-cred test --name p
 2. Убедитесь, что подключён каталог Developer OS: `https://devos.aicent.ru/dsh-plugins/index.json` (или `https://devos.aicent.ru/dsh-plugins/dshmarket.json`).
 3. Найдите **«Удалённый Computer Use (Windows)»** (`@devos-dsh/dsh-remote-cua-win`) и нажмите **Установить**.
    - Либо установите из CLI: `dsh plugin install @devos-dsh/dsh-remote-cua-win`
-4. Откройте **Настройки → Плагины → Удалённый Computer Use (Windows)** и заполните:
-   - **host**: IP или FQDN удалённой Windows-машины (например, `win-srv-01.example.local`);
-   - **serverName**: латинское имя MCP-сервера до 32 символов (по умолчанию `remote_cua`);
-   - **credentialPath**: путь к XML-файлу от `dsh-remote-cua-cred save` (оставьте пустым для Kerberos SSO);
-   - **useSsl / port / auth**: параметры WinRM (по умолчанию HTTP `5985`, `Negotiate`).
-   - Если нужно управлять **несколькими серверами** одновременно, добавьте их в список **additionalHosts** с уникальными `serverName` (например `win_1c`, `win_term02`).
-5. Нажмите **Сохранить** / перезагрузите профиль, если нужно, и проверьте статус в **Плагины → Коннекторы** или запросом к агенту: *«Проверь статус remote_cua через remote_cua_status»*.
+4. Откройте **Настройки → Подключения → Удалённое управление Windows** (или карточку плагина в **Плагины → Установленные → `@devos-dsh/dsh-remote-cua-win`**) и добавьте хост:
+   - **Адрес хоста (`host`)**: IP или FQDN удалённой Windows-машины (например, `win-srv-01.example.local`);
+   - **Имя MCP-сервера (`serverName`)**: латинское имя до 32 символов (по умолчанию `remote_cua`);
+   - **Файл учётных данных DPAPI (`credentialPath`)**: можно выбрать готовый XML-профиль, зашифровать новый прямо в UI через **Создать DPAPI-файл учётных данных** или оставить пустым для Kerberos SSO;
+   - **Порт / HTTPS / Auth**: параметры WinRM (по умолчанию HTTP `5985`, `Negotiate`).
+   - В этой же форме доступны кнопка **Проверить** (живая диагностика WinRM, `SessionId` и `WTSActive`/`WTSDisconnected`), управление политикой доступа к приложениям, команда установки на удалённый хост и добавление нескольких хостов (**+ Добавить Windows-хост**).
+5. Нажмите **Сохранить** и проверьте статус в новом чате (набор MCP-инструментов фиксируется при старте сессии): *«Проверь статус remote_cua через remote_cua_status»*.
 
 ---
 

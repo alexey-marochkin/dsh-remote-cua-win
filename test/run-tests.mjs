@@ -9,6 +9,7 @@ const testFiles = [
   path.join(__dirname, 'hygiene.test.mjs'),
   path.join(__dirname, 'config-policy.test.mjs'),
   path.join(__dirname, 'mcp-bridge.test.mjs'),
+  path.join(__dirname, 'host-api-client.test.mjs'),
 ];
 
 const res = spawnSync(process.execPath, ['--test', ...testFiles], {

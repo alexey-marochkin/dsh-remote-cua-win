@@ -1,6 +1,6 @@
 {
   "name": "@devos-dsh/dsh-remote-cua-win",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Удалённый Computer Use для Windows в DeepSeek Harness: плагин DSH и standalone MCP-сервер поверх WinRM/PSRP + one-liner инсталлятор для удалённой Windows-машины (включая Windows Server 2019 и отключённый RDP).",
   "type": "module",
   "license": "MIT",
@@ -18,12 +18,13 @@
   },
   "main": "./src/dsh-plugin.mjs",
   "bin": {
-    "dsh-remote-cua-win": "./bin/dsh-remote-cua-mcp.mjs",
-    "dsh-remote-cua-mcp": "./bin/dsh-remote-cua-mcp.mjs",
-    "dsh-remote-cua-cred": "./bin/dsh-remote-cua-cred.mjs"
+    "dsh-remote-cua-win": "bin/dsh-remote-cua-mcp.mjs",
+    "dsh-remote-cua-mcp": "bin/dsh-remote-cua-mcp.mjs",
+    "dsh-remote-cua-cred": "bin/dsh-remote-cua-cred.mjs"
   },
   "exports": {
     ".": "./src/dsh-plugin.mjs",
+    "./client": "./src/client.js",
     "./mcp": "./src/mcp-bridge.mjs",
     "./config": "./src/config.mjs",
     "./policy": "./src/policy.mjs",
@@ -35,6 +36,7 @@
   "files": [
     "bin/*.mjs",
     "src/**/*.mjs",
+    "src/client.js",
     "scripts/*.ps1",
     "host/src/*.cs",
     "host/*.ps1",
@@ -50,6 +52,14 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
     }
   },
   "engines": {

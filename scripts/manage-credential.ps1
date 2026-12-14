@@ -21,7 +21,9 @@ param(
     [switch]$SkipCnCheck,
 
     [ValidateSet('Negotiate', 'Kerberos', 'Basic', 'Credssp', 'Default')]
-    [string]$Auth = 'Negotiate'
+    [string]$Auth = 'Negotiate',
+
+    [switch]$PasswordFromStdin
 )
 
 $ErrorActionPreference = 'Stop'
@@ -76,10 +78,26 @@ switch ($Action) {
         [void][IO.Directory]::CreateDirectory($parent)
         Set-StrictOwnerDirAcl $parent
 
-        $cred = if (-not [string]::IsNullOrWhiteSpace($UserName)) {
-            Get-Credential -UserName $UserName -Message "Enter password for $UserName (encrypted via Windows DPAPI)"
+        if ($PasswordFromStdin) {
+            if ([string]::IsNullOrWhiteSpace($UserName)) {
+                throw 'Parameter -UserName is required when -PasswordFromStdin is used.'
+            }
+            [Console]::InputEncoding = [System.Text.Encoding]::UTF8
+            $plain = [Console]::In.ReadToEnd()
+            if ($null -eq $plain) { $plain = '' }
+            $plain = $plain.TrimEnd("`r", "`n")
+            if ([string]::IsNullOrEmpty($plain)) {
+                throw 'Password read from stdin is empty.'
+            }
+            $sec = ConvertTo-SecureString -String $plain -AsPlainText -Force
+            $cred = New-Object System.Management.Automation.PSCredential($UserName, $sec)
+            $plain = $null
         } else {
-            Get-Credential -Message "Enter credentials for remote Windows host (encrypted via Windows DPAPI)"
+            $cred = if (-not [string]::IsNullOrWhiteSpace($UserName)) {
+                Get-Credential -UserName $UserName -Message "Enter password for $UserName (encrypted via Windows DPAPI)"
+            } else {
+                Get-Credential -Message "Enter credentials for remote Windows host (encrypted via Windows DPAPI)"
+            }
         }
         Export-Clixml -InputObject $cred -LiteralPath $credPath -Force
         Set-StrictOwnerFileAcl $credPath
