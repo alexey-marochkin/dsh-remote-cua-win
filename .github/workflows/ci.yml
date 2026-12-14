@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install --no-audit --no-fund
+      - name: Build C# host binaries (.NET 4.8)
+        shell: pwsh
+        run: |
+          ./host/build-host-binaries.ps1 -CreateZip
+          Get-Content ./host/dist/SHA256SUMS.txt
+      - name: Validate PowerShell scripts syntax
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse -Filter '*.ps1' | ForEach-Object {
+            $t = $null; $e = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$t, [ref]$e)
+            if ($e.Count -gt 0) { throw "Syntax error in $($_.FullName)" }
+          }
+      - run: npm test
+      - run: npm run selftest
+      - run: npm pack --dry-run
+
+  test-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run selftest

@@ -1,0 +1,4 @@
+# Регистрирует плагин удалённого Windows Computer Use как отдельный узел профиля DSH.
+- insert:
+    - id: remote-cua-win
+      name: '@devos-dsh/dsh-remote-cua-win'

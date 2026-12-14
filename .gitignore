@@ -1,0 +1,17 @@
+# Зависимости и пакеты
+node_modules/
+*.tgz
+
+# Временные сборки бинарников и оффлайн-бандлов
+host/dist/
+dist/
+
+# Локальные артефакты, логи и секреты
+*.log
+*.tmp
+*.xml
+.secrets/
+*.token
+.env
+.DS_Store
+Thumbs.db

@@ -1,0 +1,99 @@
+{
+  "name": "@devos-dsh/dsh-remote-cua-win",
+  "version": "0.1.0",
+  "description": "Удалённый Computer Use для Windows в DeepSeek Harness: плагин DSH и standalone MCP-сервер поверх WinRM/PSRP + one-liner инсталлятор для удалённой Windows-машины (включая Windows Server 2019 и отключённый RDP).",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "Alexey Marochkin",
+    "url": "https://github.com/alexey-marochkin"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexey-marochkin/dsh-remote-cua-win.git"
+  },
+  "homepage": "https://devos.aicent.ru/dsh-plugins/dsh-remote-cua-win/",
+  "bugs": {
+    "url": "https://github.com/alexey-marochkin/dsh-remote-cua-win/issues"
+  },
+  "main": "./src/dsh-plugin.mjs",
+  "bin": {
+    "dsh-remote-cua-win": "./bin/dsh-remote-cua-mcp.mjs",
+    "dsh-remote-cua-mcp": "./bin/dsh-remote-cua-mcp.mjs",
+    "dsh-remote-cua-cred": "./bin/dsh-remote-cua-cred.mjs"
+  },
+  "exports": {
+    ".": "./src/dsh-plugin.mjs",
+    "./mcp": "./src/mcp-bridge.mjs",
+    "./config": "./src/config.mjs",
+    "./policy": "./src/policy.mjs",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin/*.mjs",
+    "src/**/*.mjs",
+    "scripts/*.ps1",
+    "host/src/*.cs",
+    "host/*.ps1",
+    "install-host.ps1",
+    "uninstall-host.ps1",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.2-rc.5 <0.4.0-0"
+  },
+  "os": [
+    "win32"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "mcp",
+    "computer-use",
+    "remote-desktop",
+    "windows",
+    "winrm",
+    "uia",
+    "developer-os"
+  ],
+  "dependencies": {},
+  "peerDependencies": {
+    "@deepseek-ai/dsh-mcp-client": ">=0.2.2-rc.5 <0.4.0-0",
+    "@deepseek-ai/schemastery": ">=3.18.1 <4"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-mcp-client": {
+      "optional": true
+    },
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@deepseek-ai/schemastery": "~3.20.0"
+  },
+  "scripts": {
+    "test": "node test/run-tests.mjs",
+    "selftest": "node bin/dsh-remote-cua-mcp.mjs --self-test",
+    "build:host": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File host/build-host-binaries.ps1 -CreateZip",
+    "prepublishOnly": "npm test"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

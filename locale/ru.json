@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Удалённый Computer Use (Windows)",
+    "description": "Подключает удалённые рабочие столы и серверы Windows (включая Windows Server 2019 и отключённый RDP) к DeepSeek Harness по защищённому каналу WinRM/PSRP с политикой согласия и журналом аудита."
+  }
+}

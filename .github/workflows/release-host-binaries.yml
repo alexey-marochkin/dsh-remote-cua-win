@@ -1,0 +1,48 @@
+name: Release Host Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Тег релиза (например v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Windows x64 helper & session host binaries
+        shell: pwsh
+        run: |
+          ./host/build-host-binaries.ps1 -CreateZip
+          Get-Content ./host/dist/SHA256SUMS.txt
+      - name: Publish GitHub Release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tagName = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' }
+          $assets = @(
+            'host/dist/remote-cua-host-binaries-win-x64.zip',
+            'host/dist/SHA256SUMS.txt',
+            'host/dist/helper/remote-cua-helper.exe',
+            'host/dist/daemon/remote-cua-host.exe'
+          )
+          $exists = $false
+          try {
+            gh release view $tagName --repo '${{ github.repository }}' | Out-Null
+            if ($LASTEXITCODE -eq 0) { $exists = $true }
+          } catch {}
+          if ($exists) {
+            gh release upload $tagName @assets --repo '${{ github.repository }}' --clobber
+          } else {
+            gh release create $tagName @assets --repo '${{ github.repository }}' --title $tagName --generate-notes
+          }

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Remote Computer Use (Windows)",
+    "description": "Connects remote Windows desktops and servers (including Windows Server 2019 and disconnected RDP sessions) to DeepSeek Harness over a WinRM/PSRP tunnel with per-app consent policy and audit log."
+  }
+}
