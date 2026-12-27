@@ -111,10 +111,27 @@ export function buildBridgeConfig(target, globalCfg = {}) {
   };
 }
 
+// Проверяет доступность Host API-ручек DSH и публикует статус в глобальный реестр __DEVOS_API_HEALTH__.
+function reportRemoteCuaApiHealth(ctx) {
+  const handles = [
+    { id: 'tools', kind: 'critical', ok: Boolean(ctx?.tools) },
+    { id: 'ctx.plugin', kind: 'critical', ok: typeof ctx?.plugin === 'function' },
+    { id: 'ctx.inject', kind: 'optional', ok: typeof ctx?.inject === 'function' },
+  ];
+  const missing = handles.filter((h) => !h.ok && h.kind === 'critical').map((h) => h.id);
+  const degraded = handles.filter((h) => !h.ok && h.kind !== 'critical').map((h) => h.id);
+  const store = globalThis.__DEVOS_API_HEALTH__ || (globalThis.__DEVOS_API_HEALTH__ = Object.create(null));
+  store['@devos-dsh/dsh-remote-cua-win'] = {
+    ...(store['@devos-dsh/dsh-remote-cua-win'] || {}),
+    host: { version: '0.2.1', ok: missing.length === 0, handles, missing, degraded, checkedAt: Date.now() },
+  };
+}
+
 /**
  * Точка входа Cordis-плагина в DeepSeek Harness.
  */
 export async function apply(ctx, config) {
+  reportRemoteCuaApiHealth(ctx);
   registerHostApi(ctx, config);
 
   if (process.platform !== 'win32') {
