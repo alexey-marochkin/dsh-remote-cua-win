@@ -64,7 +64,7 @@
   },
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.2.2-rc.5 <0.4.0-0"
+    "dsh": ">=0.2.2-rc.5"
   },
   "keywords": [
     "deepseek-harness",
@@ -80,7 +80,7 @@
   ],
   "dependencies": {},
   "peerDependencies": {
-    "@deepseek-ai/dsh-mcp-client": ">=0.2.2-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-mcp-client": ">=0.2.2-rc.5",
     "@deepseek-ai/schemastery": ">=3.18.1 <4"
   },
   "peerDependenciesMeta": {
