@@ -145,6 +145,7 @@ test('createHostApiHandler обрабатывает state, saveConfig, testHost,
     };
 
     const handler = createHostApiHandler(mockCtx, storedConfig, {
+      platform: 'win32',
       env: fakeEnv,
       createTransport: (target) => ({
         queryStatus: async () => ({

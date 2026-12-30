@@ -63,6 +63,9 @@ export function createWinRmTransport(targetConfig) {
   const psExe = resolvePowerShell51Path();
 
   function assertConfigured() {
+    if (/^dsh:/i.test(targetConfig.credentialPath) || targetConfig.auth === 'NTLM') {
+      throw new Error('На Windows используйте DPAPI или SSO и штатный режим Negotiate вместо явного NTLM.');
+    }
     if (!targetConfig.host) {
       throw new Error(
         `Не задан адрес удалённого Windows-хоста (serverName="${targetConfig.serverName}"). Укажите host в настройках плагина или через --host / REMOTE_CUA_HOST.`

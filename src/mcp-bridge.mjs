@@ -158,9 +158,12 @@ export function createMcpBridgeRuntime(targetConfig, deps = {}) {
   const instructions = buildServerInstructions(targetConfig);
 
   const pendingConsentNotes = [];
-  let tunnel = null; // { proc, pending, nextId, readyPromise, stderrTail, sendRpc }
+  let tunnel = null;
+  let opening = null;
 
   function closeTunnel(reason) {
+    opening?.controller.abort();
+    opening = null;
     if (!tunnel) return;
     const old = tunnel;
     tunnel = null;
@@ -173,31 +176,44 @@ export function createMcpBridgeRuntime(targetConfig, deps = {}) {
     } catch {}
     setTimeout(() => {
       try {
-        if (!old.proc.killed) old.proc.kill();
+        if (old.proc.exitCode == null && old.proc.signalCode == null) old.proc.kill('SIGKILL');
       } catch {}
-    }, 1500).unref?.();
+    }, process.platform === 'linux' ? 6000 : 1500).unref?.();
   }
 
   function ensureRemoteTunnel() {
     if (tunnel) return tunnel.readyPromise;
+    if (opening) return opening.promise;
+    const controller = new AbortController();
+    const promise = startTunnel(controller.signal).finally(() => {
+      if (opening?.controller === controller) opening = null;
+    });
+    opening = { controller, promise };
+    return promise;
+  }
 
-    const proc = transport.spawnMcpTunnel();
+  // На Linux получение реквизитов асинхронно. При отмене не оставляем живой дочерний процесс.
+  async function startTunnel(signal) {
+    const proc = await transport.spawnMcpTunnel(signal);
+    if (signal.aborted) { proc.kill(); signal.throwIfAborted(); }
     const state = {
       proc,
       pending: new Map(),
       nextId: 1,
-      stderrTail: '',
       readyPromise: null,
       sendRpc: null,
     };
     tunnel = state;
 
-    proc.stderr?.on('data', (chunk) => {
-      state.stderrTail = (state.stderrTail + chunk.toString('utf8')).slice(-4000);
-    });
+    proc.stderr?.resume();
+    const onFailure = () => { if (tunnel === state) closeTunnel('Ошибка процесса транспорта WinRM'); };
+    proc.on('error', onFailure);
+    proc.stdin.on('error', onFailure);
+    proc.stdout.on('error', onFailure);
 
     const rl = readline.createInterface({ input: proc.stdout });
     rl.on('line', (line) => {
+      if (tunnel !== state) return;
       const trimmed = line.trim();
       if (!trimmed || !trimmed.startsWith('{')) return;
       let msg;
@@ -254,7 +270,7 @@ export function createMcpBridgeRuntime(targetConfig, deps = {}) {
 
     proc.on('exit', (code, sig) => {
       if (tunnel === state) {
-        closeTunnel(`process exited (${code ?? sig}) ${state.stderrTail}`.trim());
+        closeTunnel(`process exited (${code ?? sig})`);
       }
     });
 
@@ -304,11 +320,11 @@ export function createMcpBridgeRuntime(targetConfig, deps = {}) {
     return state.readyPromise;
   }
 
-  async function handleToolCall(name, args = {}) {
+  async function handleToolCall(name, args = {}, signal) {
     const startedAt = Date.now();
 
     if (name === 'remote_cua_status') {
-      const remote = await transport.queryStatus();
+      const remote = await transport.queryStatus(signal);
       const payload = {
         serverName: targetConfig.serverName,
         targetHost: targetConfig.host || null,

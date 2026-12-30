@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { parseCliArgs, resolveTargetConfig } from '../src/config.mjs';
 import { readPackageVersion, startMcpBridge } from '../src/mcp-bridge.mjs';
 import { resolvePowerShell51Path, TUNNEL_SCRIPT_PATH } from '../src/transports/winrm.mjs';
+import { resolvePython } from '../src/transports/linux.mjs';
 
 function printHelp() {
   const version = readPackageVersion();
@@ -21,7 +22,7 @@ function printHelp() {
   --ssl                     Использовать HTTPS (WinRM over TLS)
   --skip-ca-check           Пропустить проверку CA сертификата при WinRM HTTPS
   --skip-cn-check           Пропустить проверку CN имени хоста при WinRM HTTPS
-  --auth <mode>             Negotiate | Kerberos | Basic | Credssp | Default (по умолчанию: Negotiate)
+  --auth <mode>             Windows: Negotiate | Kerberos | Basic | Credssp | Default. Linux CLI: Kerberos SSO
   --cred <path>             Путь к DPAPI XML-файлу учётных данных (пусто = Kerberos/Negotiate SSO)
   --pipe-prefix <prefix>    Префикс Named Pipe на удалённом хосте (по умолчанию: devos-remote-cua)
   --task-name <name>        Имя задачи Планировщика на хосте (по умолчанию: DevOS-RemoteCua-SessionHost)
@@ -57,6 +58,7 @@ function main() {
       version: readPackageVersion(),
       platform: process.platform,
       nodeVersion: process.version,
+      ...(process.platform === 'linux' ? { pythonExists: fs.existsSync(resolvePython()) } : {}),
       powerShell51Exists: process.platform === 'win32' ? fs.existsSync(psExe) : false,
       tunnelScriptExists: fs.existsSync(TUNNEL_SCRIPT_PATH),
       targetConfig,

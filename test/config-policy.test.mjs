@@ -108,10 +108,10 @@ test('DSH-плагин: Config Schemastery, multi-host, buildBridgeConfig и п�
       warn: (m) => { loggedWarn = m; },
     },
   }, defaultCfg);
-  if (process.platform === 'win32') {
+  if (['win32', 'linux'].includes(process.platform)) {
     assert.match(loggedInfo, /не настроен/i);
   } else {
-    assert.match(loggedWarn, /только на Windows/i);
+    assert.match(loggedWarn, /Windows.*Linux/i);
   }
 
   const multiCfg = Config({

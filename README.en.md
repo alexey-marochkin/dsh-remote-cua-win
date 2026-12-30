@@ -30,7 +30,20 @@ Local Windows PC (DeepSeek Harness)
 | --- | --- | --- |
 | **Client (running DSH)** | **Windows 10 / 11 / Server 2019+** | Transport v1 (`WinRM / PSRP` + `DPAPI`) relies on Windows PowerShell WSMan & DPAPI. |
 | **Remote target host** | **Windows 10 / 11 / Server 2019 / 2022 / 2025 (x64)** | Uses UI Automation, `PrintWindow(2)`, and `.NET Framework 4.8`. |
-| **macOS / Linux** | Not supported by this package | For macOS targets, DSH has `@deepseek-ai/dsh-cua-macos` (paired with SSH). Linux currently has no official DSH CUA provider. |
+| **Linux client (0.3.0 preview)** | Python 3.10+, Node 22+, DSH with `createMcpToolDefinition` | Windows targets only. macOS clients are not supported. |
+
+### Linux client setup
+
+As the DSH service user, run these commands from the package directory. Kerberos builds on Debian/Ubuntu require `python3-venv`, `python3-dev`, `gcc`, `libc6-dev` and `libkrb5-dev` or compatible wheels.
+
+```bash
+v="$HOME/.local/share/dsh-remote-cua/venv"
+python3 -m venv "$v"
+"$v/bin/python" -m pip install -r scripts/requirements-linux.txt
+"$v/bin/python" -m pip check
+```
+
+Alternatively set an absolute `REMOTE_CUA_PYTHON` in the DSH service environment. HTTP/5985 requires Kerberos SSO with message encryption and a valid ticket. For explicit credentials select verified HTTPS/5986 and save a `dsh:name` profile in DSH Credentials. No Basic, CredSSP or disabled certificate checks. Standalone Linux CLI supports `--auth Kerberos` without a profile. Linux tools register eagerly. WinRM identity must own the Windows CUA session and pipe. Allow two concurrent WinRM shells. Status can start the installed host task. Application grants require DSH approval. Protocol tests use simulated Windows responses; live Linux-to-Windows desktop control remains unverified. No general PowerShell shell is exposed.
 
 ---
 

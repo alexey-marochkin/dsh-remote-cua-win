@@ -17,8 +17,10 @@ import {
   expandUserPath,
   resolveDataRoot,
   resolveTargetConfig,
+  validateLinuxTarget,
   validateServerName,
 } from './config.mjs';
+import { linuxCredentialState, readLinuxCredential, saveLinuxCredential } from './linux-credentials.mjs';
 import { readPackageVersion } from './mcp-bridge.mjs';
 import { createPolicyManager } from './policy.mjs';
 import { createTransport } from './transports/index.mjs';
@@ -49,7 +51,7 @@ function jsonResponse(payload, status = 200) {
   });
 }
 
-function normalizeHostEntryForUi(rawEntry = {}, env = process.env, fallbackServerName = DEFAULT_SERVER_NAME) {
+function normalizeHostEntryForUi(rawEntry = {}, env = process.env, fallbackServerName = DEFAULT_SERVER_NAME, platform = process.platform) {
   const useSsl = Boolean(rawEntry?.useSsl ?? false);
   const rawPort = Number(rawEntry?.port);
   const port = Number.isInteger(rawPort) && rawPort >= 1 && rawPort <= 65535
@@ -94,7 +96,7 @@ function normalizeHostEntryForUi(rawEntry = {}, env = process.env, fallbackServe
   }
 
   let credentialExists = false;
-  if (credentialPath) {
+  if (platform === 'win32' && credentialPath && !/^dsh:/i.test(credentialPath)) {
     try {
       credentialExists = fs.existsSync(expandUserPath(credentialPath, env));
     } catch {
@@ -125,15 +127,15 @@ function normalizeHostEntryForUi(rawEntry = {}, env = process.env, fallbackServe
 /**
  * Преобразует плоскую конфигурацию плагина (Config) в состояние для UI.
  */
-export function configToUiState(rawConfig = {}, env = process.env) {
+export function configToUiState(rawConfig = {}, env = process.env, platform = process.platform) {
   const hosts = [];
   if (rawConfig && String(rawConfig.host ?? '').trim()) {
-    hosts.push(normalizeHostEntryForUi(rawConfig, env, DEFAULT_SERVER_NAME));
+    hosts.push(normalizeHostEntryForUi(rawConfig, env, DEFAULT_SERVER_NAME, platform));
   }
   if (Array.isArray(rawConfig?.additionalHosts)) {
     rawConfig.additionalHosts.forEach((extra, idx) => {
       if (extra && (String(extra.host ?? '').trim() || String(extra.serverName ?? '').trim())) {
-        hosts.push(normalizeHostEntryForUi(extra, env, `remote_cua_${idx + 2}`));
+        hosts.push(normalizeHostEntryForUi(extra, env, `remote_cua_${idx + 2}`, platform));
       }
     });
   }
@@ -467,14 +469,21 @@ function resolveCurrentRawConfig(ctx, currentConfig, configEditor, entry) {
   return currentConfig ?? {};
 }
 
-function buildStatePayload(ctx, currentConfig, env) {
+// На Linux не перечисляем XML-файлы даже при наличии перенесённой конфигурации Windows.
+async function buildStatePayload(ctx, currentConfig, env, platform) {
   const configEditor = typeof ctx?.get === 'function' ? ctx.get('configEditor') : undefined;
   const entry = findOwnConfigEntry(ctx, configEditor);
   const rawConfig = resolveCurrentRawConfig(ctx, currentConfig, configEditor, entry);
-  const uiConfig = configToUiState(rawConfig, env);
+  const uiConfig = configToUiState(rawConfig, env, platform);
+  const credentialState = platform === 'linux'
+    ? await linuxCredentialState(ctx)
+    : { credentials: listSavedCredentialFiles(env), canSaveCredential: platform === 'win32' };
 
   const policies = {};
   for (const hostEntry of uiConfig.hosts) {
+    if (platform === 'linux') {
+      hostEntry.credentialExists = credentialState.credentials.some((c) => c.credentialPath === hostEntry.credentialPath);
+    }
     try {
       const pm = createPolicyManager({
         policyPath: hostEntry.resolvedPolicyPath,
@@ -496,12 +505,12 @@ function buildStatePayload(ctx, currentConfig, env) {
     ok: true,
     config: uiConfig,
     policies,
-    credentials: listSavedCredentialFiles(env),
+    ...credentialState,
     canEdit: Boolean(configEditor && entry && typeof configEditor.editRow === 'function'),
-    platform: process.platform,
+    platform,
     version: readPackageVersion(),
     dataRoot,
-    credentialsDir: path.join(dataRoot, 'credentials'),
+    credentialsDir: platform === 'linux' ? '' : path.join(dataRoot, 'credentials'),
   };
 }
 
@@ -510,8 +519,24 @@ function buildStatePayload(ctx, currentConfig, env) {
  */
 export function createHostApiHandler(ctx, currentConfig = {}, deps = {}) {
   const env = deps.env ?? process.env;
+  const platform = deps.platform ?? process.platform;
   const transportFactory = deps.createTransport ?? createTransport;
   const saveCredentialImpl = deps.saveCredentialFn ?? ((input) => saveDpapiCredential(input, env));
+
+  // Не допускаем ссылку DSH в Windows-транспорт или небезопасную цель в Linux-транспорт.
+  const connectionTarget = (entry) => {
+    try {
+      // Не раскрываем переменные окружения вместо имени профиля DSH.
+      if (platform === 'linux') validateLinuxTarget(entry);
+      const target = resolveTargetConfig(entry, env);
+      if (platform !== 'linux' && (/^dsh:/i.test(target.credentialPath) || target.auth.toLowerCase() === 'ntlm')) {
+        throw new Error('Профили dsh: и явный режим NTLM поддерживаются только на Linux.');
+      }
+      return target;
+    } catch (err) {
+      throw new ApiError(err.message);
+    }
+  };
 
   let mutationTail = Promise.resolve();
   const serialized = (task) => {
@@ -535,7 +560,7 @@ export function createHostApiHandler(ctx, currentConfig = {}, deps = {}) {
       const action = typeof body.action === 'string' ? body.action : '';
       switch (action) {
         case 'state':
-          return jsonResponse(buildStatePayload(ctx, currentConfig, env));
+          return jsonResponse(await buildStatePayload(ctx, currentConfig, env, platform));
 
         case 'saveConfig':
           return jsonResponse(await serialized(async () => {
@@ -548,27 +573,46 @@ export function createHostApiHandler(ctx, currentConfig = {}, deps = {}) {
                 409
               );
             }
+            if (nextConfig.host) {
+              for (const host of [nextConfig, ...nextConfig.additionalHosts]) {
+                const target = connectionTarget(host);
+                if (platform === 'linux' && target.credentialPath) {
+                  try {
+                    await readLinuxCredential(ctx, target);
+                  } catch (err) {
+                    throw new ApiError(err.message);
+                  }
+                }
+              }
+            }
             await configEditor.editRow(entry, () => nextConfig);
             return {
               ok: true,
-              config: configToUiState(nextConfig, env),
+              config: configToUiState(nextConfig, env, platform),
             };
           }));
 
         case 'testHost': {
           const validated = validateAndBuildHostEntry(body.hostConfig, 0);
-          let target;
-          try {
-            target = resolveTargetConfig(validated, env);
-          } catch (err) {
-            throw new ApiError(err.message, 400);
-          }
-          const status = await transportFactory(target).queryStatus();
+          const target = connectionTarget(validated);
+          const transport = platform === 'linux'
+            ? transportFactory(target, { getCredential: () => readLinuxCredential(ctx, target) })
+            : transportFactory(target);
+          const status = await transport.queryStatus(request.signal);
           return jsonResponse({ ok: true, status });
         }
 
         case 'saveCredential':
           return jsonResponse(await serialized(async () => {
+            if (platform === 'linux') {
+              const target = validateAndBuildHostEntry(body.hostConfig);
+              try {
+                const saved = await saveLinuxCredential(ctx, target, body);
+                return { ok: true, ...saved };
+              } catch (err) {
+                throw new ApiError(err.message);
+              }
+            }
             const saved = await saveCredentialImpl({
               profileName: body.profileName,
               userName: body.userName,

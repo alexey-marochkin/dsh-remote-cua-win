@@ -1,12 +1,13 @@
 // Нормализация конфигурации, путей хранения политик/аудита и CLI-аргументов для @devos-dsh/dsh-remote-cua-win.
 
 import os from 'node:os';
+import { isIP } from 'node:net';
 import path from 'node:path';
 
 export const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 export const PIPE_PREFIX_PATTERN = /^[A-Za-z0-9_-]{1,48}$/;
 export const SUPPORTED_TRANSPORTS = Object.freeze(['winrm']);
-export const SUPPORTED_AUTH_MODES = Object.freeze(['Negotiate', 'Kerberos', 'Basic', 'Credssp', 'Default']);
+export const SUPPORTED_AUTH_MODES = Object.freeze(['Negotiate', 'Kerberos', 'Basic', 'Credssp', 'Default', 'NTLM']);
 export const SUPPORTED_TOOL_LOADING = Object.freeze(['eager', 'on-demand']);
 
 export const DEFAULT_SERVER_NAME = 'remote_cua';
@@ -14,6 +15,20 @@ export const DEFAULT_PIPE_PREFIX = 'devos-remote-cua';
 export const DEFAULT_TASK_NAME = 'DevOS-RemoteCua-SessionHost';
 export const DEFAULT_STARTUP_TIMEOUT_MS = 30000;
 export const DEFAULT_TOOL_CALL_TIMEOUT_MS = 300000;
+
+// На Linux не ослабляем TLS, а для HTTP допускаем только SSO с шифрованием Kerberos.
+export function validateLinuxTarget(target) {
+  const { host, port, auth, credentialPath, useSsl, skipCaCheck, skipCnCheck } = target;
+  if (!host || (!isIP(host) && (host.length > 253 || host.split('.').some(s => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(s))))) {
+    throw new Error('Укажите DNS-имя или IP-адрес Windows-хоста без порта и пути.');
+  }
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Некорректный порт WinRM.');
+  if (skipCaCheck || skipCnCheck) throw new Error('Linux: отключение проверки TLS не поддерживается.');
+  if (!['Kerberos', 'Negotiate', 'NTLM'].includes(auth)) throw new Error('Linux: выберите Kerberos, Negotiate или NTLM.');
+  if (!useSsl && (auth !== 'Kerberos' || credentialPath)) throw new Error('WinRM HTTP разрешён только с Kerberos SSO без пароля.');
+  if (credentialPath && !/^dsh:[A-Za-z0-9_.-]+$/.test(credentialPath)) throw new Error('На Linux используйте профиль DSH Credentials, не DPAPI.');
+  if (!credentialPath && auth !== 'Kerberos') throw new Error('Выберите профиль DSH Credentials или Kerberos SSO.');
+}
 
 /**
  * Базовый каталог локальных данных плагина на клиентской машине Windows
@@ -111,7 +126,8 @@ export function resolveTargetConfig(input = {}, env = process.env) {
     );
   }
 
-  const credentialPath = expandUserPath(input.credentialPath ?? env.REMOTE_CUA_CREDENTIAL_PATH ?? '', env);
+  const rawCredential = String(input.credentialPath ?? env.REMOTE_CUA_CREDENTIAL_PATH ?? '').trim();
+  const credentialPath = /^dsh:/i.test(rawCredential) ? rawCredential : expandUserPath(rawCredential, env);
 
   const pipePrefix = String(input.pipePrefix ?? env.REMOTE_CUA_PIPE_PREFIX ?? DEFAULT_PIPE_PREFIX).trim();
   if (!PIPE_PREFIX_PATTERN.test(pipePrefix)) {

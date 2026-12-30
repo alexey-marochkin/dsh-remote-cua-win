@@ -1,6 +1,6 @@
 {
   "name": "@devos-dsh/dsh-remote-cua-win",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Удалённый Computer Use для Windows в DeepSeek Harness: плагин DSH и standalone MCP-сервер поверх WinRM/PSRP + one-liner инсталлятор для удалённой Windows-машины (включая Windows Server 2019 и отключённый RDP).",
   "type": "module",
   "license": "MIT",
@@ -38,6 +38,8 @@
     "src/**/*.mjs",
     "src/client.js",
     "scripts/*.ps1",
+    "scripts/linux_psrp.py",
+    "scripts/requirements-linux.txt",
     "host/src/*.cs",
     "host/*.ps1",
     "install-host.ps1",

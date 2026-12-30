@@ -33,7 +33,7 @@ function createHostEntrySchema(defaults = {}) {
     skipCaCheck: z.boolean().default(false).description('Пропустить проверку CA сертификата при самоподписанном WinRM HTTPS'),
     skipCnCheck: z.boolean().default(false).description('Пропустить проверку CN имени сертификата при WinRM HTTPS'),
     auth: z.union(SUPPORTED_AUTH_MODES.map((v) => z.const(v))).default('Negotiate').description('Механизм аутентификации WinRM'),
-    credentialPath: z.string().default('').description('Путь к XML-файлу DPAPI учётных данных (пусто = Kerberos/Negotiate SSO текущего пользователя)'),
+    credentialPath: z.string().default('').description('Windows: XML DPAPI. Linux: dsh:профиль или пустое значение для Kerberos SSO.'),
     pipePrefix: z.string().default(DEFAULT_PIPE_PREFIX).description('Префикс Named Pipe на удалённом хосте'),
     taskName: z.string().default(DEFAULT_TASK_NAME).description('Имя задачи Планировщика Windows на удалённом хосте'),
     policyPath: z.string().default('').description('Путь к JSON-файлу политики согласия (пусто = %LOCALAPPDATA%\\DevOS\\remote-cua\\policies\\<serverName>.json)'),
@@ -123,7 +123,7 @@ function reportRemoteCuaApiHealth(ctx) {
   const store = globalThis.__DEVOS_API_HEALTH__ || (globalThis.__DEVOS_API_HEALTH__ = Object.create(null));
   store['@devos-dsh/dsh-remote-cua-win'] = {
     ...(store['@devos-dsh/dsh-remote-cua-win'] || {}),
-    host: { version: '0.2.1', ok: missing.length === 0, handles, missing, degraded, checkedAt: Date.now() },
+    host: { version: '0.3.0', ok: missing.length === 0, handles, missing, degraded, checkedAt: Date.now() },
   };
 }
 
@@ -134,9 +134,9 @@ export async function apply(ctx, config) {
   reportRemoteCuaApiHealth(ctx);
   registerHostApi(ctx, config);
 
-  if (process.platform !== 'win32') {
+  if (!['win32', 'linux'].includes(process.platform)) {
     ctx.logger?.warn?.(
-      `dsh-remote-cua-win: клиентский транспорт WinRM/PSRP в v1 работает только на Windows (текущая ОС: ${process.platform}).`
+      `dsh-remote-cua-win: поддерживаются клиенты Windows и Linux (текущая ОС: ${process.platform}).`
     );
     return;
   }
@@ -150,6 +150,14 @@ export async function apply(ctx, config) {
   }
 
   const bridge = await import('@deepseek-ai/dsh-mcp-client');
+  if (process.platform === 'linux') {
+    if (typeof bridge.createMcpToolDefinition !== 'function') {
+      throw new Error('Для Linux требуется DSH с createMcpToolDefinition (проверено на 0.4.0-rc.2).');
+    }
+    const { registerLinuxTools } = await import('./linux-tools.mjs');
+    for (const target of targets) registerLinuxTools(ctx, target, bridge.createMcpToolDefinition);
+    return;
+  }
   for (const target of targets) {
     ctx.plugin(bridge, buildBridgeConfig(target, config));
   }

@@ -9,7 +9,7 @@ window.__ModuleLoader__.load({
 
     const PKG_ID = '@devos-dsh/dsh-remote-cua-win';
     const NS = 'remote-cua-win';
-    const API_URL = '/api/remote-cua-win';
+    const API_URL = 'api/remote-cua-win';
     const INSTALL_SCRIPT_URL = 'https://raw.githubusercontent.com/alexey-marochkin/dsh-remote-cua-win/main/install-host.ps1';
 
     const DEFAULT_SERVER_NAME = 'remote_cua';
@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
     const PIPE_PREFIX_RE = /^[A-Za-z0-9_-]{1,48}$/;
     const CRED_PROFILE_RE = /^[A-Za-z0-9_.-]{1,64}$/;
     const AUTH_MODES = ['Negotiate', 'Kerberos', 'Basic', 'Credssp', 'Default'];
+    const LINUX_AUTH_MODES = ['Kerberos', 'Negotiate', 'NTLM'];
 
     const ru = {
       title: 'Удалённое управление Windows',
@@ -32,7 +33,28 @@ window.__ModuleLoader__.load({
       loading: 'Загрузка конфигурации…',
       loadError: 'Не удалось загрузить настройки: {error}',
       retry: 'Повторить',
-      winOnlyNotice: 'Транспорт WinRM/PSRP работает только когда клиент DSH запущен на Windows (текущая ОС: {platform}).',
+      winOnlyNotice: 'Для WinRM/PSRP запустите DSH на Windows или Linux (текущая ОС: {platform}).',
+      linuxSubtitle: 'На Linux по HTTP доступен только Kerberos SSO с шифрованием сообщений. Для входа по паролю нужен HTTPS с проверкой сертификата и имени хоста.',
+      linuxPath: 'Профиль DSH Credentials',
+      linuxPlaceholder: 'dsh:имя или пусто для Kerberos SSO',
+      linuxSso: 'Будет использован действующий билет Kerberos на компьютере с DSH.',
+      linuxProfileHint: 'Профиль привязан к адресу, порту, TLS, имени MCP-сервера и способу входа. Привязка проверяется при подключении.',
+      linuxProfile: 'Имя профиля без префикса dsh:',
+      linuxCreate: 'Сохранить реквизиты в DSH',
+      linuxSaved: 'Профиль {path} сохранён в DSH. Сохраните изменения подключения, если они есть.',
+      linuxUnavailable: 'Хранилище DSH недоступно. Для Kerberos SSO оставьте поле пустым.',
+      linuxTls: 'Включите HTTPS для работы с профилем DSH.',
+      linuxRestoreTls: 'Включить проверку сертификата и имени хоста',
+      linuxRequired: 'Для Negotiate и NTLM укажите профиль в формате dsh:имя и включите HTTPS.',
+      linuxInvalid: 'Укажите профиль dsh:имя (1–64 символа A–Z, a–z, 0–9, точка, дефис или подчёркивание) или выберите Kerberos SSO.',
+      linuxAuth: 'Выберите Kerberos, Negotiate или NTLM.',
+      linuxReplace: 'Заменить сохранённые реквизиты профиля «{profile}»',
+      linuxUser: 'DOMAIN\\user или user@example.org',
+      linuxForm: 'Укажите имя профиля (1–64 символа [A-Za-z0-9_.-]), пользователя и пароль.',
+      cancel: 'Отмена',
+      discardCredentials: 'Закрыть без сохранения реквизитов?',
+      continueEditing: 'Продолжить редактирование',
+      closeWithoutSaving: 'Закрыть без сохранения',
       readOnlyNotice: 'Профиль открыт в режиме только для чтения (configEditor недоступен для этой записи).',
       emptyTitle: 'Удалённые Windows-хосты ещё не добавлены',
       emptyHint: 'Добавьте хост, чтобы инструменты mcp__<serverName>__* появились в новых чатах.',
@@ -122,7 +144,28 @@ window.__ModuleLoader__.load({
       loading: 'Loading configuration…',
       loadError: 'Failed to load settings: {error}',
       retry: 'Retry',
-      winOnlyNotice: 'The WinRM/PSRP transport requires DSH to run on Windows (current OS: {platform}).',
+      winOnlyNotice: 'WinRM/PSRP requires DSH on Windows or Linux (current OS: {platform}).',
+      linuxSubtitle: 'On Linux, HTTP only supports Kerberos SSO with message encryption. Passwords require HTTPS with certificate and host name validation.',
+      linuxPath: 'DSH Credentials profile',
+      linuxPlaceholder: 'dsh:name or leave blank for Kerberos SSO',
+      linuxSso: 'Uses the active Kerberos ticket on the DSH host.',
+      linuxProfileHint: 'The profile is bound to the host, port, TLS, MCP server name and authentication method. The binding is checked when connecting.',
+      linuxProfile: 'Profile name without the dsh: prefix',
+      linuxCreate: 'Save credentials in DSH',
+      linuxSaved: 'Saved {path} in DSH. Save any pending connection changes.',
+      linuxUnavailable: 'DSH credential storage is unavailable. Leave the field blank for Kerberos SSO.',
+      linuxTls: 'Enable HTTPS to use a DSH profile.',
+      linuxRestoreTls: 'Enable certificate and host name validation',
+      linuxRequired: 'Negotiate and NTLM require a dsh:name profile and HTTPS.',
+      linuxInvalid: 'Enter dsh:name (1–64 letters A–Z, a–z, digits, dots, hyphens or underscores) or use Kerberos SSO.',
+      linuxAuth: 'Select Kerberos, Negotiate or NTLM.',
+      linuxReplace: 'Replace saved credentials for profile “{profile}”',
+      linuxUser: 'DOMAIN\\user or user@example.org',
+      linuxForm: 'Enter the profile name (1–64 characters [A-Za-z0-9_.-]), username and password.',
+      cancel: 'Cancel',
+      discardCredentials: 'Close without saving credentials?',
+      continueEditing: 'Continue editing',
+      closeWithoutSaving: 'Close without saving',
       readOnlyNotice: 'This profile entry is read-only (configEditor is unavailable).',
       emptyTitle: 'No remote Windows hosts configured yet',
       emptyHint: 'Add a host so mcp__<serverName>__* tools become available in new chats.',
@@ -508,14 +551,24 @@ window.__ModuleLoader__.load({
         flex-direction: column;
         gap: 8px;
       }
-      .rcua-subbox {
-        padding: 10px;
-        border: 1px solid var(--dsw-alias-border-l2, #e1e5eb);
-        border-radius: 8px;
-        background: var(--dsw-alias-bg-layer-1, #f7f8fa);
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
+      .rcua-dialog {
+        width: min(460px, calc(100vw - 32px));
+        max-height: calc(100dvh - 48px);
+        overflow: auto;
+        overscroll-behavior: contain;
+        padding: 18px;
+        border: 1px solid var(--dsw-alias-border-l2);
+        border-radius: 12px;
+        background: var(--dsw-alias-bg-overlay);
+        font: inherit;
+      }
+      .rcua-dialog::backdrop { background: color-mix(in srgb, var(--dsw-alias-bg-base) 58%, transparent); }
+      .rcua-dialog .rcua-btn, .rcua-dialog .rcua-check { min-height: 40px; }
+      .rcua-dialog .rcua-card-actions { justify-content: flex-end; }
+      .rcua-dialog .rcua-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, var(--dsw-alias-state-business-primary)); outline-offset: 2px; }
+      @media (pointer: coarse) {
+        .rcua-root .rcua-input, .rcua-root .rcua-select { font-size: 16px; }
+        .rcua-root .rcua-btn { min-height: 40px; }
       }
       .rcua-codebox {
         display: flex;
@@ -593,7 +646,7 @@ window.__ModuleLoader__.load({
       ));
     }
 
-    function createEmptyHost(existingHosts = []) {
+    function createEmptyHost(existingHosts = [], isLinux = false) {
       const used = new Set(existingHosts.map((item) => item.serverName));
       let serverName = DEFAULT_SERVER_NAME;
       let idx = 2;
@@ -609,7 +662,7 @@ window.__ModuleLoader__.load({
         useSsl: false,
         skipCaCheck: false,
         skipCnCheck: false,
-        auth: 'Negotiate',
+        auth: isLinux ? 'Kerberos' : 'Negotiate',
         credentialPath: '',
         pipePrefix: DEFAULT_PIPE_PREFIX,
         taskName: DEFAULT_TASK_NAME,
@@ -671,7 +724,18 @@ window.__ModuleLoader__.load({
       });
     }
 
-    function validateDraft(draft, t) {
+    // Предупреждаем до отправки; окончательное решение принимает хост DSH.
+    function linuxConnectionError(item, t) {
+      if (!LINUX_AUTH_MODES.includes(item.auth)) return t('linuxAuth');
+      if (item.skipCaCheck || item.skipCnCheck) return t('linuxRestoreTls');
+      const path = item.credentialPath.trim();
+      if (path && !/^dsh:[A-Za-z0-9_.-]{1,64}$/.test(path)) return t('linuxInvalid');
+      if (item.auth !== 'Kerberos' && (!item.useSsl || !path)) return t('linuxRequired');
+      if (path && !item.useSsl) return t('linuxTls');
+      return null;
+    }
+
+    function validateDraft(draft, t, isLinux) {
       const seen = new Set();
       for (let i = 0; i < draft.hosts.length; i++) {
         const item = draft.hosts[i];
@@ -691,6 +755,8 @@ window.__ModuleLoader__.load({
         if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
           return t('valPort');
         }
+        const connectionError = isLinux && linuxConnectionError(item, t);
+        if (connectionError) return connectionError;
         const pipePrefix = String(item.pipePrefix ?? DEFAULT_PIPE_PREFIX).trim() || DEFAULT_PIPE_PREFIX;
         if (!PIPE_PREFIX_RE.test(pipePrefix)) {
           return fmt(t('valPipePrefix'), { prefix: pipePrefix });
@@ -722,8 +788,11 @@ window.__ModuleLoader__.load({
     }
 
     async function callApi(action, payload = {}) {
-      const response = await fetch(API_URL, {
+      const transport = globalThis.__DSH_TRANSPORT__?.fetch ?? globalThis.fetch.bind(globalThis);
+      const response = await transport(API_URL, {
         method: 'POST',
+        signal: AbortSignal.timeout(90000),
+        redirect: 'error',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action, ...payload }),
       });
@@ -830,6 +899,9 @@ window.__ModuleLoader__.load({
         isEditing,
         disabled,
         canWinDpapi,
+        isLinux,
+        canSaveCredential,
+        Portal,
         credentials,
         policy,
         testState,
@@ -849,6 +921,13 @@ window.__ModuleLoader__.load({
       const [credBusy, setCredBusy] = React.useState(false);
       const [credError, setCredError] = React.useState('');
       const [credNotice, setCredNotice] = React.useState('');
+      const [replaceProfile, setReplaceProfile] = React.useState('');
+      const [confirmDiscard, setConfirmDiscard] = React.useState(false);
+      const dialogRef = React.useRef(null);
+      const initialProfile = hostItem.credentialPath.startsWith('dsh:') ? hostItem.credentialPath.slice(4) : hostItem.serverName;
+      const existingProfile = isLinux && credentials.some((c) => c.profile === credProfile.trim());
+      const connectionError = isLinux && linuxConnectionError(hostItem, t);
+      const authModes = isLinux ? LINUX_AUTH_MODES : AUTH_MODES;
       const [policyBusy, setPolicyBusy] = React.useState(false);
       const [copied, setCopied] = React.useState(false);
 
@@ -857,6 +936,33 @@ window.__ModuleLoader__.load({
       const uid = hostItem._uid;
       const alwaysAllowed = Array.isArray(policy?.alwaysAllowed) ? policy.alwaysAllowed : [];
       const alwaysDenied = Array.isArray(policy?.alwaysDenied) ? policy.alwaysDenied : [];
+
+      // Диалог блокирует изменение адреса до окончания записи и возвращает фокус при закрытии.
+      React.useEffect(() => {
+        if (!credOpen) return;
+        const dialog = dialogRef.current;
+        dialog.showModal();
+        return () => dialog.close();
+      }, [credOpen]);
+
+      // Сбрасываем локальные поля после сохранения или явного отказа от черновика.
+      const closeCredentials = () => {
+        dialogRef.current?.close();
+        setCredOpen(false);
+        setCredUser('');
+        setCredPassword('');
+        setReplaceProfile('');
+        setConfirmDiscard(false);
+        setCredError('');
+      };
+
+      // Повторный Escape закрывает только подтверждение, не стирая введённый пароль.
+      const requestClose = () => {
+        if (credBusy) return;
+        if (confirmDiscard) return setConfirmDiscard(false);
+        if (credPassword || credUser || credProfile !== initialProfile) setConfirmDiscard(true);
+        else closeCredentials();
+      };
 
       const handleToggleSsl = (checked) => {
         const currentPort = Number(hostItem.port);
@@ -867,10 +973,13 @@ window.__ModuleLoader__.load({
       };
 
       const handleSaveCredential = async () => {
+        if (credBusy || disabled) return;
         const cleanProfile = credProfile.trim();
         const cleanUser = credUser.trim();
         if (!CRED_PROFILE_RE.test(cleanProfile) || !cleanUser || !credPassword.trim()) {
-          setCredError(t('valCredForm'));
+          setCredError(t(isLinux ? 'linuxForm' : 'valCredForm'));
+          const invalid = !CRED_PROFILE_RE.test(cleanProfile) ? 'cp' : !cleanUser ? 'cu' : 'cpw';
+          dialogRef.current?.querySelector(`#rcua-${invalid}-${uid}`)?.focus();
           return;
         }
         setCredBusy(true);
@@ -881,9 +990,10 @@ window.__ModuleLoader__.load({
             profileName: cleanProfile,
             userName: cleanUser,
             password: credPassword,
+            ...(isLinux ? { hostConfig: stripUiFieldsForHost(hostItem), replace: replaceProfile === cleanProfile } : {}),
           });
-          setCredPassword('');
-          setCredNotice(fmt(t('credSavedNotice'), { path: res.credentialPath }));
+          closeCredentials();
+          setCredNotice(fmt(t(isLinux ? 'linuxSaved' : 'credSavedNotice'), { path: res.credentialPath }));
           onUpdate({ credentialPath: res.credentialPath, credentialExists: true });
           onCredentialSaved({
             profile: res.profile,
@@ -936,7 +1046,7 @@ window.__ModuleLoader__.load({
               key: 'test',
               type: 'button',
               className: 'rcua-btn',
-              disabled: disabled || testState?.busy || !String(hostItem.host || '').trim(),
+              disabled: disabled || testState?.busy || !String(hostItem.host || '').trim() || Boolean(connectionError),
               onClick: onTest,
             }, testState?.busy ? t('testingBtn') : t('testBtn')),
             h('button', {
@@ -963,8 +1073,9 @@ window.__ModuleLoader__.load({
           : null,
 
         testState?.error
-          ? h('div', { key: 'testErr', className: 'rcua-status-line rcua-status-line--error' }, testState.error)
+          ? h('div', { key: 'testErr', role: 'alert', className: 'rcua-status-line rcua-status-line--error' }, testState.error)
           : null,
+        connectionError ? h('div', { key: 'connectionErr', id: `rcua-err-${uid}`, className: 'rcua-status-line rcua-status-line--error', role: 'alert' }, connectionError) : null,
 
         isEditing ? h('div', { key: 'body', className: 'rcua-details-body' }, [
           h('div', { key: 'grid', className: 'rcua-grid' }, [
@@ -1016,7 +1127,10 @@ window.__ModuleLoader__.load({
                 value: hostItem.auth,
                 disabled,
                 onChange: (e) => onUpdate({ auth: e.target.value }),
-              }, AUTH_MODES.map((mode) => h('option', { key: mode, value: mode }, mode))),
+              }, [
+                !authModes.includes(hostItem.auth) ? h('option', { key: 'unsupported', value: hostItem.auth, disabled: true }, hostItem.auth) : null,
+                ...authModes.map((mode) => h('option', { key: mode, value: mode }, mode)),
+              ]),
             ]),
             h('div', { key: 'ssl', className: 'rcua-field rcua-field--full' }, [
               h('label', { className: 'rcua-check' }, [
@@ -1028,22 +1142,28 @@ window.__ModuleLoader__.load({
                 }),
                 h('span', null, t('fieldUseSsl')),
               ]),
+              isLinux && (hostItem.skipCaCheck || hostItem.skipCnCheck) ? h('button', {
+                key: 'restoreTls', type: 'button', className: 'rcua-btn', disabled,
+                onClick: () => onUpdate({ skipCaCheck: false, skipCnCheck: false }),
+              }, t('linuxRestoreTls')) : null,
             ]),
             h('div', { key: 'cred', className: 'rcua-field rcua-field--full' }, [
-              h('label', { className: 'rcua-label', htmlFor: `rcua-cred-${uid}` }, t('fieldCredPath')),
+              h('label', { className: 'rcua-label', htmlFor: `rcua-cred-${uid}` }, t(isLinux ? 'linuxPath' : 'fieldCredPath')),
               h('input', {
                 id: `rcua-cred-${uid}`,
                 className: 'rcua-input',
                 value: hostItem.credentialPath,
                 disabled,
-                placeholder: t('fieldCredPlaceholder'),
+                placeholder: t(isLinux ? 'linuxPlaceholder' : 'fieldCredPlaceholder'),
+                'aria-invalid': Boolean(connectionError),
+                'aria-describedby': connectionError ? `rcua-err-${uid}` : `rcua-hint-${uid}`,
                 spellCheck: false,
                 autoComplete: 'off',
                 onChange: (e) => onUpdate({ credentialPath: e.target.value, credentialExists: false }),
               }),
-              h('span', { className: 'rcua-hint' }, hostItem.credentialPath
-                ? (hostItem.credentialExists ? t('credStatusOk') : t('credStatusMissing'))
-                : t('credStatusSso')),
+              h('span', { id: `rcua-hint-${uid}`, className: 'rcua-hint' }, isLinux
+                ? t(!canSaveCredential ? 'linuxUnavailable' : hostItem.credentialPath || hostItem.auth !== 'Kerberos' ? 'linuxProfileHint' : 'linuxSso')
+                : t(hostItem.credentialPath ? (hostItem.credentialExists ? 'credStatusOk' : 'credStatusMissing') : 'credStatusSso')),
               credentials.length > 0 ? h('div', { key: 'quick', className: 'rcua-field' }, [
                 h('select', {
                   className: 'rcua-select',
@@ -1060,28 +1180,48 @@ window.__ModuleLoader__.load({
                   ...credentials.map((c) => h('option', { key: c.credentialPath, value: c.credentialPath }, `${c.profile} (${c.credentialPath})`)),
                 ]),
               ]) : null,
-              canWinDpapi ? h('div', { key: 'credBtnRow' }, [
+              canWinDpapi || (isLinux && canSaveCredential) ? h('div', { key: 'credBtnRow' }, [
                 h('button', {
                   type: 'button',
                   className: 'rcua-btn',
-                  disabled,
-                  onClick: () => setCredOpen((v) => !v),
-                }, t('credCreateToggle')),
+                  disabled: disabled || (isLinux && (!hostItem.useSsl || hostItem.skipCaCheck || hostItem.skipCnCheck || !hostItem.host.trim() || !authModes.includes(hostItem.auth))),
+                  onClick: () => {
+                    setCredProfile(initialProfile);
+                    setCredNotice('');
+                    setCredOpen(true);
+                  },
+                }, t(isLinux ? 'linuxCreate' : 'credCreateToggle')),
+                isLinux && !hostItem.useSsl ? h('div', { key: 'tls', className: 'rcua-hint' }, t('linuxTls')) : null,
+                isLinux && !hostItem.host.trim() ? h('div', { key: 'host', className: 'rcua-hint' }, fmt(t('valHostRequired'), { index: index + 1 })) : null,
               ]) : null,
+              credNotice ? h('div', { key: 'cn', role: 'status', className: 'rcua-banner rcua-banner--ok' }, credNotice) : null,
             ]),
           ]),
 
-          credOpen && canWinDpapi ? h('div', { key: 'credBox', className: 'rcua-subbox' }, [
+          credOpen ? h(Portal, { key: 'credBox' }, h('dialog', {
+            ref: dialogRef,
+            className: 'rcua-root rcua-dialog',
+            'aria-labelledby': `rcua-cred-title-${uid}`,
+            onCancel: (e) => { e.preventDefault(); requestClose(); },
+            onKeyDown: (e) => {
+              if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault();
+              if (e.key === 'Escape') e.stopPropagation();
+            },
+          }, h('div', { className: 'rcua-details-body' }, [
+            h('h3', { key: 'title', id: `rcua-cred-title-${uid}`, className: 'rcua-title' }, t(isLinux ? 'linuxCreate' : 'credCreateToggle')),
+            isLinux ? h('span', { key: 'target', className: 'rcua-hint' }, `${hostItem.serverName} · ${hostItem.host}:${hostItem.port} · HTTPS · ${hostItem.auth}`) : null,
             h('div', { key: 'credGrid', className: 'rcua-grid' }, [
               h('div', { key: 'p', className: 'rcua-field' }, [
-                h('label', { className: 'rcua-label', htmlFor: `rcua-cp-${uid}` }, t('credProfile')),
+                h('label', { className: 'rcua-label', htmlFor: `rcua-cp-${uid}` }, t(isLinux ? 'linuxProfile' : 'credProfile')),
                 h('input', {
                   id: `rcua-cp-${uid}`,
                   className: 'rcua-input',
                   value: credProfile,
-                  disabled: credBusy,
+                  disabled: credBusy || confirmDiscard,
+                  autoComplete: 'off',
+                  maxLength: 64,
                   spellCheck: false,
-                  onChange: (e) => setCredProfile(e.target.value),
+                  onChange: (e) => { setReplaceProfile(''); setCredProfile(e.target.value); },
                 }),
               ]),
               h('div', { key: 'u', className: 'rcua-field' }, [
@@ -1090,8 +1230,8 @@ window.__ModuleLoader__.load({
                   id: `rcua-cu-${uid}`,
                   className: 'rcua-input',
                   value: credUser,
-                  disabled: credBusy,
-                  placeholder: t('credUserPlaceholder'),
+                  disabled: credBusy || confirmDiscard,
+                  placeholder: t(isLinux ? 'linuxUser' : 'credUserPlaceholder'),
                   spellCheck: false,
                   autoComplete: 'off',
                   onChange: (e) => setCredUser(e.target.value),
@@ -1104,28 +1244,39 @@ window.__ModuleLoader__.load({
                   className: 'rcua-input',
                   type: 'password',
                   value: credPassword,
-                  disabled: credBusy,
+                  disabled: credBusy || confirmDiscard,
                   autoComplete: 'new-password',
                   onChange: (e) => setCredPassword(e.target.value),
                 }),
               ]),
             ]),
-            credError ? h('div', { key: 'ce', className: 'rcua-banner rcua-banner--error' }, credError) : null,
-            credNotice ? h('div', { key: 'cn', className: 'rcua-banner rcua-banner--ok' }, credNotice) : null,
-            h('div', { key: 'credAct', className: 'rcua-card-actions' }, [
+            existingProfile ? h('label', { key: 'replace', className: 'rcua-check' }, [
+              h('input', { key: 'check', type: 'checkbox', disabled: credBusy || confirmDiscard,
+                checked: replaceProfile === credProfile.trim(),
+                onChange: (e) => setReplaceProfile(e.target.checked ? credProfile.trim() : ''),
+              }), fmt(t('linuxReplace'), { profile: credProfile.trim() }),
+            ]) : null,
+            credError ? h('div', { key: 'ce', role: 'alert', className: 'rcua-banner rcua-banner--error' }, credError) : null,
+            confirmDiscard ? h('div', { key: 'confirm', className: 'rcua-card-actions', role: 'alert' }, [
+              t('discardCredentials'),
+              h('button', { key: 'keep', type: 'button', className: 'rcua-btn', autoFocus: true, onClick: () => setConfirmDiscard(false) }, t('continueEditing')),
+              h('button', { key: 'discard', type: 'button', className: 'rcua-btn rcua-btn--danger', onClick: closeCredentials }, t('closeWithoutSaving')),
+            ]) : h('div', { key: 'credAct', className: 'rcua-card-actions' }, [
+              h('button', { key: 'cancel', type: 'button', className: 'rcua-btn', disabled: credBusy, onClick: requestClose }, t('cancel')),
               h('button', {
+                key: 'save',
                 type: 'button',
                 className: 'rcua-btn rcua-btn--primary',
-                disabled: credBusy,
+                disabled: credBusy || (existingProfile && replaceProfile !== credProfile.trim()),
                 onClick: handleSaveCredential,
-              }, credBusy ? t('credSavingBtn') : t('credSaveBtn')),
+              }, t(isLinux ? (credBusy ? 'savingBtn' : 'saveBtn') : (credBusy ? 'credSavingBtn' : 'credSaveBtn'))),
             ]),
-          ]) : null,
+          ]))) : null,
 
           h('details', { key: 'adv', className: 'rcua-details' }, [
             h('summary', { key: 's' }, t('advancedSummary')),
             h('div', { key: 'b', className: 'rcua-details-body' }, [
-              h('div', { key: 'checks', className: 'rcua-field' }, [
+              !isLinux ? h('div', { key: 'checks', className: 'rcua-field' }, [
                 h('label', { key: 'ca', className: 'rcua-check' }, [
                   h('input', {
                     type: 'checkbox',
@@ -1144,7 +1295,7 @@ window.__ModuleLoader__.load({
                   }),
                   h('span', null, t('fieldSkipCn')),
                 ]),
-              ]),
+              ]) : null,
               h('div', { key: 'g', className: 'rcua-grid' }, [
                 h('div', { key: 'pipe', className: 'rcua-field' }, [
                   h('label', { className: 'rcua-label', htmlFor: `rcua-pipe-${uid}` }, t('fieldPipePrefix')),
@@ -1262,6 +1413,7 @@ window.__ModuleLoader__.load({
 
     function RemoteCuaSettings(props) {
       const { t, embedded = false } = props;
+      const Portal = props.useDocumentPortal?.() ?? React.Fragment;
       const [expanded, setExpanded] = React.useState(Boolean(embedded));
       const [loading, setLoading] = React.useState(true);
       const [saving, setSaving] = React.useState(false);
@@ -1297,6 +1449,7 @@ window.__ModuleLoader__.load({
         setPolicies(data.policies && typeof data.policies === 'object' ? data.policies : {});
         setServerMeta({
           canEdit: Boolean(data.canEdit),
+          canSaveCredential: Boolean(data.canSaveCredential),
           platform: data.platform || 'win32',
           version: data.version || '',
         });
@@ -1346,7 +1499,7 @@ window.__ModuleLoader__.load({
       const handleAddHost = () => {
         setDraft((prev) => {
           if (!prev) return prev;
-          const nextHost = createEmptyHost(prev.hosts);
+          const nextHost = createEmptyHost(prev.hosts, isLinux);
           setEditingUids((uids) => new Set(uids).add(nextHost._uid));
           return { ...prev, hosts: [...prev.hosts, nextHost] };
         });
@@ -1429,7 +1582,7 @@ window.__ModuleLoader__.load({
       const handleSave = async (event) => {
         if (event) event.preventDefault();
         if (!draft) return;
-        const validationError = validateDraft(draft, t);
+        const validationError = validateDraft(draft, t, isLinux);
         if (validationError) {
           setActionError(validationError);
           setNotice('');
@@ -1470,6 +1623,7 @@ window.__ModuleLoader__.load({
       const summaryText = formatConnectionSummary(savedDraft?.hosts || draft?.hosts || [], t);
       const readOnly = !serverMeta.canEdit;
       const canWinDpapi = serverMeta.platform === 'win32';
+      const isLinux = serverMeta.platform === 'linux';
       const panelVisible = embedded || expanded;
 
       const panelContent = panelVisible ? h('form', {
@@ -1480,7 +1634,7 @@ window.__ModuleLoader__.load({
         h('div', { key: 'head', className: 'rcua-head' }, [
           h('div', { key: 'copy', className: 'rcua-head-copy' }, [
             h('h3', { key: 'title', className: 'rcua-title' }, t('title')),
-            h('p', { key: 'sub', className: 'rcua-subtitle' }, t('subtitle')),
+            h('p', { key: 'sub', className: 'rcua-subtitle' }, t(isLinux ? 'linuxSubtitle' : 'subtitle')),
           ]),
           h('button', {
             key: 'add',
@@ -1491,7 +1645,7 @@ window.__ModuleLoader__.load({
           }, t('addHost')),
         ]),
 
-        serverMeta.platform !== 'win32'
+        !canWinDpapi && !isLinux
           ? h('div', { key: 'winOnly', className: 'rcua-banner rcua-banner--warn' }, fmt(t('winOnlyNotice'), { platform: serverMeta.platform }))
           : null,
 
@@ -1533,6 +1687,9 @@ window.__ModuleLoader__.load({
             isEditing: editingUids.has(hostItem._uid),
             disabled: saving || readOnly,
             canWinDpapi,
+            isLinux,
+            canSaveCredential: serverMeta.canSaveCredential,
+            Portal,
             credentials,
             policy: policies[hostItem.serverName],
             testState: testResults[hostItem._uid],
@@ -1683,7 +1840,7 @@ window.__ModuleLoader__.load({
           order: 20,
           label: () => t('title'),
           locale: NS,
-        }, () => h(RemoteCuaSettings, { t, embedded: false }))),
+        }, (props) => h(RemoteCuaSettings, { t, embedded: false, useDocumentPortal: props?.useDocumentPortal }))),
         'remote-cua-win: settings.connections.item'
       );
 
@@ -1694,7 +1851,7 @@ window.__ModuleLoader__.load({
           locale: NS,
         }, (props) => (props?.view === 'summary'
           ? t('summary')
-          : h(RemoteCuaSettings, { t, embedded: true })))),
+          : h(RemoteCuaSettings, { t, embedded: true, useDocumentPortal: props?.useDocumentPortal })))),
         'remote-cua-win: plugins.bundle.config'
       );
     }
