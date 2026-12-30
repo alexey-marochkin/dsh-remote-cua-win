@@ -63,7 +63,7 @@ export function createWinRmTransport(targetConfig) {
   const psExe = resolvePowerShell51Path();
 
   function assertConfigured() {
-    if (/^dsh:/i.test(targetConfig.credentialPath) || targetConfig.auth === 'NTLM') {
+    if (/^(?:dsh:|ram$)/i.test(targetConfig.credentialPath) || targetConfig.auth === 'NTLM') {
       throw new Error('На Windows используйте DPAPI или SSO и штатный режим Negotiate вместо явного NTLM.');
     }
     if (!targetConfig.host) {

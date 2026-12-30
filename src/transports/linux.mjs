@@ -24,16 +24,16 @@ function pythonEnv(env) {
   return child;
 }
 
-export function createLinuxTransport(target, { getCredential, env = process.env, launch = spawn } = {}) {
+export function createLinuxTransport(target, { getCredential, onAuthFailure, env = process.env, launch = spawn } = {}) {
   // Команда и сценарий фиксированы; конфигурация передаётся до первого кадра JSON-RPC.
   async function open(mode, signal) {
     validateLinuxTarget(target);
     const python = resolvePython(env);
     if (!existsSync(python) || !existsSync(script)) throw new Error('Установите Python-окружение pypsrp по инструкции плагина.');
     const { host, port, auth, pipePrefix, taskName, useSsl, credentialPath } = target;
-    if (credentialPath && !getCredential) throw new Error('Для профиля DSH Credentials запустите плагин в DSH.');
+    if (credentialPath && !getCredential) throw new Error('Для профиля DSH Credentials или сессии в ОЗУ запустите плагин в DSH.');
     const { username, password } = credentialPath ? await getCredential() : {};
-    if (credentialPath && (!username || !password)) throw new Error('Реквизиты DSH не найдены.');
+    if (credentialPath && (!username || !password)) throw new Error('Реквизиты подключения не найдены.');
     signal?.throwIfAborted();
     const child = launch(python, ['-I', '-u', script], { cwd: path.dirname(script), env: pythonEnv(env), stdio: 'pipe' });
     child.stdin.on('error', () => { child.kill(); });
@@ -51,16 +51,20 @@ export function createLinuxTransport(target, { getCredential, env = process.env,
       const stop = () => { proc.kill('SIGKILL'); };
       const timer = setTimeout(stop, 25000);
       signal?.addEventListener('abort', stop, { once: true });
-      const finish = () => {
+      const finish = (code) => {
         clearTimeout(timer);
         signal?.removeEventListener('abort', stop);
         try {
           const parsed = JSON.parse(text);
-          if (typeof parsed?.ok === 'boolean') return resolve(parsed);
+          if (typeof parsed?.ok === 'boolean') {
+            if (parsed.error === 'AUTH_FAILED') onAuthFailure?.();
+            return resolve(parsed);
+          }
         } catch { /* Нет валидного статуса — отдаём локальную диагностику. */ }
+        if (code === 2 || proc.exitCode === 2) onAuthFailure?.();
         resolve({ ok: false, error: 'WINRM_STATUS_FAILED', message: 'Не получен статус WinRM. Проверьте pypsrp, Kerberos и подключение.' });
       };
-      proc.once('error', finish);
+      proc.once('error', () => finish(null));
       proc.once('close', finish);
       proc.stderr.resume();
       proc.stdout.setEncoding('utf8');
@@ -68,5 +72,14 @@ export function createLinuxTransport(target, { getCredential, env = process.env,
       proc.stdin.end();
     });
   }
-  return { queryStatus, spawnMcpTunnel: signal => open('tunnel', signal) };
+
+  async function spawnMcpTunnel(signal) {
+    const child = await open('tunnel', signal);
+    child.once('close', (code) => {
+      if (code === 2) onAuthFailure?.();
+    });
+    return child;
+  }
+
+  return { queryStatus, spawnMcpTunnel };
 }

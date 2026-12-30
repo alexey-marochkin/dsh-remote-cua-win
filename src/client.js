@@ -34,23 +34,48 @@ window.__ModuleLoader__.load({
       loadError: 'Не удалось загрузить настройки: {error}',
       retry: 'Повторить',
       winOnlyNotice: 'Для WinRM/PSRP запустите DSH на Windows или Linux (текущая ОС: {platform}).',
-      linuxSubtitle: 'На Linux по HTTP доступен только Kerberos SSO с шифрованием сообщений. Для входа по паролю нужен HTTPS с проверкой сертификата и имени хоста.',
+      linuxSubtitle: 'На Linux по HTTP доступны Kerberos SSO и временная сессия в ОЗУ (без записи на диск) с шифрованием сообщений PSRP. Постоянные профили DSH Credentials требуют HTTPS.',
+      linuxModeLabel: 'Способ авторизации на Linux',
+      linuxModeRam: 'Временная сессия в ОЗУ (по таймеру, без записи на диск)',
+      linuxModeSso: 'Kerberos SSO (действующий билет без пароля)',
+      linuxModeDsh: 'Постоянный профиль DSH Credentials (только HTTPS)',
+      linuxRamHint: 'Реквизиты живут только в оперативной памяти процесса DSH до истечения таймера и мгновенно стираются при первой ошибке входа.',
       linuxPath: 'Профиль DSH Credentials',
-      linuxPlaceholder: 'dsh:имя или пусто для Kerberos SSO',
+      linuxPlaceholder: 'ram, dsh:имя или пусто для Kerberos SSO',
       linuxSso: 'Будет использован действующий билет Kerberos на компьютере с DSH.',
       linuxProfileHint: 'Профиль привязан к адресу, порту, TLS, имени MCP-сервера и способу входа. Привязка проверяется при подключении.',
       linuxProfile: 'Имя профиля без префикса dsh:',
       linuxCreate: 'Сохранить реквизиты в DSH',
       linuxSaved: 'Профиль {path} сохранён в DSH. Сохраните изменения подключения, если они есть.',
-      linuxUnavailable: 'Хранилище DSH недоступно. Для Kerberos SSO оставьте поле пустым.',
-      linuxTls: 'Включите HTTPS для работы с профилем DSH.',
+      linuxUnavailable: 'Хранилище DSH недоступно. Используйте временную сессию в ОЗУ или Kerberos SSO.',
+      linuxTls: 'Включите HTTPS для работы с постоянным профилем DSH.',
       linuxRestoreTls: 'Включить проверку сертификата и имени хоста',
-      linuxRequired: 'Для Negotiate и NTLM укажите профиль в формате dsh:имя и включите HTTPS.',
-      linuxInvalid: 'Укажите профиль dsh:имя (1–64 символа A–Z, a–z, 0–9, точка, дефис или подчёркивание) или выберите Kerberos SSO.',
+      linuxRequired: 'Для Negotiate и NTLM выберите временную сессию в ОЗУ либо укажите профиль dsh:имя с HTTPS.',
+      linuxInvalid: 'Выберите временную сессию в ОЗУ (ram), профиль dsh:имя (1–64 символа [A-Za-z0-9_.-]) или Kerberos SSO.',
       linuxAuth: 'Выберите Kerberos, Negotiate или NTLM.',
       linuxReplace: 'Заменить сохранённые реквизиты профиля «{profile}»',
       linuxUser: 'DOMAIN\\user или user@example.org',
       linuxForm: 'Укажите имя профиля (1–64 символа [A-Za-z0-9_.-]), пользователя и пароль.',
+      ramPanelTitle: 'Временная сессия в ОЗУ',
+      ramBadgeActive: 'ОЗУ: {mins} мин',
+      ramBadgeClosed: 'ОЗУ: закрыта',
+      ramActiveStatus: 'Сессия активна до {time} (осталось ~{mins} мин). По истечении срока или при завершении активные туннели разрываются.',
+      ramSaveFirst: 'Сохраните настройки хоста ниже, чтобы открывать временные сессии в ОЗУ.',
+      ramAuthFailed: 'Сервер отклонил учётные данные — пароль удалён из ОЗУ, повторные попытки остановлены.',
+      ramExpiredNotice: 'Срок временной сессии в ОЗУ истёк, реквизиты очищены.',
+      ramClosedNotice: 'Временная сессия завершена, реквизиты очищены из ОЗУ.',
+      ramOpenedNotice: 'Временная сессия в ОЗУ открыта на {mins} мин.',
+      ramTtlLabel: 'Срок действия',
+      ramTtl15: '15 минут',
+      ramTtl30: '30 минут',
+      ramTtl60: '1 час',
+      ramTtl120: '2 часа',
+      ramTtl240: '4 часа',
+      ramOpenBtn: 'Открыть сессию',
+      ramOpeningBtn: 'Проверка и вход…',
+      ramCloseBtn: 'Завершить сессию',
+      ramClosingBtn: 'Завершение…',
+      ramFormError: 'Укажите пользователя и пароль для открытия временной сессии.',
       cancel: 'Отмена',
       discardCredentials: 'Закрыть без сохранения реквизитов?',
       continueEditing: 'Продолжить редактирование',
@@ -145,23 +170,48 @@ window.__ModuleLoader__.load({
       loadError: 'Failed to load settings: {error}',
       retry: 'Retry',
       winOnlyNotice: 'WinRM/PSRP requires DSH on Windows or Linux (current OS: {platform}).',
-      linuxSubtitle: 'On Linux, HTTP only supports Kerberos SSO with message encryption. Passwords require HTTPS with certificate and host name validation.',
+      linuxSubtitle: 'On Linux, HTTP supports Kerberos SSO and timed in-memory (RAM) sessions with PSRP message encryption. Persistent DSH Credentials profiles require HTTPS.',
+      linuxModeLabel: 'Linux credential mode',
+      linuxModeRam: 'Timed RAM session (in-memory only, no disk storage)',
+      linuxModeSso: 'Kerberos SSO (active ticket without password)',
+      linuxModeDsh: 'Persistent DSH Credentials profile (HTTPS only)',
+      linuxRamHint: 'Credentials live only in DSH process RAM until the timer expires and are wiped immediately on the first auth failure.',
       linuxPath: 'DSH Credentials profile',
-      linuxPlaceholder: 'dsh:name or leave blank for Kerberos SSO',
+      linuxPlaceholder: 'ram, dsh:name or leave blank for Kerberos SSO',
       linuxSso: 'Uses the active Kerberos ticket on the DSH host.',
       linuxProfileHint: 'The profile is bound to the host, port, TLS, MCP server name and authentication method. The binding is checked when connecting.',
       linuxProfile: 'Profile name without the dsh: prefix',
       linuxCreate: 'Save credentials in DSH',
       linuxSaved: 'Saved {path} in DSH. Save any pending connection changes.',
-      linuxUnavailable: 'DSH credential storage is unavailable. Leave the field blank for Kerberos SSO.',
-      linuxTls: 'Enable HTTPS to use a DSH profile.',
+      linuxUnavailable: 'DSH credential storage is unavailable. Use a timed RAM session or Kerberos SSO.',
+      linuxTls: 'Enable HTTPS to use a persistent DSH profile.',
       linuxRestoreTls: 'Enable certificate and host name validation',
-      linuxRequired: 'Negotiate and NTLM require a dsh:name profile and HTTPS.',
-      linuxInvalid: 'Enter dsh:name (1–64 letters A–Z, a–z, digits, dots, hyphens or underscores) or use Kerberos SSO.',
+      linuxRequired: 'Negotiate and NTLM require either a timed RAM session or a dsh:name profile over HTTPS.',
+      linuxInvalid: 'Select a timed RAM session (ram), enter dsh:name (1–64 chars [A-Za-z0-9_.-]), or use Kerberos SSO.',
       linuxAuth: 'Select Kerberos, Negotiate or NTLM.',
       linuxReplace: 'Replace saved credentials for profile “{profile}”',
       linuxUser: 'DOMAIN\\user or user@example.org',
       linuxForm: 'Enter the profile name (1–64 characters [A-Za-z0-9_.-]), username and password.',
+      ramPanelTitle: 'Timed RAM Session',
+      ramBadgeActive: 'RAM: {mins}m',
+      ramBadgeClosed: 'RAM: closed',
+      ramActiveStatus: 'Session active until {time} (~{mins} min left). Active tunnels close automatically when expired or ended.',
+      ramSaveFirst: 'Save the host settings below before opening a timed RAM session.',
+      ramAuthFailed: 'Authentication rejected by server — password wiped from RAM and retries stopped.',
+      ramExpiredNotice: 'Timed RAM session expired and credentials were wiped.',
+      ramClosedNotice: 'RAM session ended and credentials were wiped from memory.',
+      ramOpenedNotice: 'Timed RAM session opened for {mins} min.',
+      ramTtlLabel: 'Duration',
+      ramTtl15: '15 minutes',
+      ramTtl30: '30 minutes',
+      ramTtl60: '1 hour',
+      ramTtl120: '2 hours',
+      ramTtl240: '4 hours',
+      ramOpenBtn: 'Open session',
+      ramOpeningBtn: 'Verifying…',
+      ramCloseBtn: 'End session',
+      ramClosingBtn: 'Ending…',
+      ramFormError: 'Enter username and password to open a timed session.',
       cancel: 'Cancel',
       discardCredentials: 'Close without saving credentials?',
       continueEditing: 'Continue editing',
@@ -605,6 +655,26 @@ window.__ModuleLoader__.load({
         background: var(--dsw-alias-bg-layer-1, #f7f8fa);
         font-size: 12px;
       }
+      .rcua-ram-box {
+        padding: 10px;
+        border-radius: 8px;
+        border: 1px solid var(--dsw-alias-border-l2, #e1e5eb);
+        background: var(--dsw-alias-bg-layer-1, #f7f8fa);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .rcua-ram-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .rcua-ram-title {
+        font-size: 12px;
+        font-weight: 600;
+      }
       .rcua-footer {
         display: flex;
         align-items: center;
@@ -728,10 +798,11 @@ window.__ModuleLoader__.load({
     function linuxConnectionError(item, t) {
       if (!LINUX_AUTH_MODES.includes(item.auth)) return t('linuxAuth');
       if (item.skipCaCheck || item.skipCnCheck) return t('linuxRestoreTls');
-      const path = item.credentialPath.trim();
-      if (path && !/^dsh:[A-Za-z0-9_.-]{1,64}$/.test(path)) return t('linuxInvalid');
-      if (item.auth !== 'Kerberos' && (!item.useSsl || !path)) return t('linuxRequired');
-      if (path && !item.useSsl) return t('linuxTls');
+      const cred = item.credentialPath.trim();
+      if (cred === 'ram') return null;
+      if (cred && !/^dsh:[A-Za-z0-9_.-]{1,64}$/.test(cred)) return t('linuxInvalid');
+      if (item.auth !== 'Kerberos' && (!item.useSsl || !cred)) return t('linuxRequired');
+      if (cred && !item.useSsl) return t('linuxTls');
       return null;
     }
 
@@ -901,6 +972,9 @@ window.__ModuleLoader__.load({
         canWinDpapi,
         isLinux,
         canSaveCredential,
+        isSavedRamHost,
+        ramSession,
+        nowMs,
         Portal,
         credentials,
         policy,
@@ -912,6 +986,8 @@ window.__ModuleLoader__.load({
         onTest,
         onCredentialSaved,
         onPolicyAction,
+        onOpenRamSession,
+        onCloseRamSession,
       } = props;
 
       const [credOpen, setCredOpen] = React.useState(false);
@@ -923,6 +999,12 @@ window.__ModuleLoader__.load({
       const [credNotice, setCredNotice] = React.useState('');
       const [replaceProfile, setReplaceProfile] = React.useState('');
       const [confirmDiscard, setConfirmDiscard] = React.useState(false);
+      const [ramUser, setRamUser] = React.useState('');
+      const [ramPassword, setRamPassword] = React.useState('');
+      const [ramTtl, setRamTtl] = React.useState(60);
+      const [ramBusy, setRamBusy] = React.useState(false);
+      const [ramError, setRamError] = React.useState('');
+      const [ramNotice, setRamNotice] = React.useState('');
       const dialogRef = React.useRef(null);
       const initialProfile = hostItem.credentialPath.startsWith('dsh:') ? hostItem.credentialPath.slice(4) : hostItem.serverName;
       const existingProfile = isLinux && credentials.some((c) => c.profile === credProfile.trim());
@@ -930,6 +1012,17 @@ window.__ModuleLoader__.load({
       const authModes = isLinux ? LINUX_AUTH_MODES : AUTH_MODES;
       const [policyBusy, setPolicyBusy] = React.useState(false);
       const [copied, setCopied] = React.useState(false);
+
+      const isRamMode = isLinux && hostItem.credentialPath.trim() === 'ram';
+      const linuxCredMode = hostItem.credentialPath.trim() === 'ram'
+        ? 'ram'
+        : (!hostItem.credentialPath.trim() ? 'sso' : 'dsh');
+      const ramActive = Boolean(isRamMode && ramSession?.active && ramSession.expiresAt > nowMs);
+      const ramMinutesLeft = ramActive ? Math.max(1, Math.ceil((ramSession.expiresAt - nowMs) / 60000)) : 0;
+      const ramUntilText = ramActive
+        ? new Date(ramSession.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : '';
+      const ramJustExpired = Boolean(isRamMode && ((ramSession?.active && ramSession.expiresAt <= nowMs) || ramSession?.lastReason === 'expired'));
 
       const statusInfo = describeTestStatus(testState?.result, t);
       const installCmd = buildInstallCommand(hostItem);
@@ -1026,12 +1119,94 @@ window.__ModuleLoader__.load({
         }
       };
 
+      const handleOpenRam = async () => {
+        if (ramBusy || !isSavedRamHost) return;
+        const cleanUser = ramUser.trim();
+        const rawPw = ramPassword;
+        if (!cleanUser || !rawPw.trim()) {
+          setRamError(t('ramFormError'));
+          setRamNotice('');
+          return;
+        }
+        setRamBusy(true);
+        setRamError('');
+        setRamNotice('');
+        try {
+          const res = await onOpenRamSession(hostItem, {
+            userName: cleanUser,
+            password: rawPw,
+            ttlMinutes: Number(ramTtl) || 60,
+          });
+          setRamPassword('');
+          if (res?.activated) {
+            setRamUser('');
+            setRamNotice(fmt(t('ramOpenedNotice'), { mins: Number(ramTtl) || 60 }));
+          }
+        } catch (err) {
+          setRamPassword('');
+          setRamError(err.message);
+        } finally {
+          setRamBusy(false);
+        }
+      };
+
+      const handleCloseRam = async () => {
+        if (ramBusy) return;
+        setRamBusy(true);
+        setRamError('');
+        setRamNotice('');
+        try {
+          await onCloseRamSession(hostItem);
+          setRamPassword('');
+          setRamNotice(t('ramClosedNotice'));
+        } catch (err) {
+          setRamError(err.message);
+        } finally {
+          setRamBusy(false);
+        }
+      };
+
+      const handleRamInputKeyDown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleOpenRam();
+        }
+      };
+
+      const handleLinuxModeChange = (mode) => {
+        setRamError('');
+        setRamNotice('');
+        if (mode === 'ram') {
+          onUpdate({
+            credentialPath: 'ram',
+            credentialExists: ramActive,
+            ...(hostItem.auth === 'Kerberos' ? { auth: 'Negotiate' } : {}),
+          });
+        } else if (mode === 'sso') {
+          onUpdate({ credentialPath: '', auth: 'Kerberos', credentialExists: false });
+        } else {
+          const fallbackDsh = hostItem.credentialPath.startsWith('dsh:')
+            ? hostItem.credentialPath
+            : (credentials[0]?.credentialPath || `dsh:${initialProfile || 'default'}`);
+          onUpdate({
+            credentialPath: fallbackDsh,
+            credentialExists: credentials.some((c) => c.credentialPath === fallbackDsh),
+          });
+        }
+      };
+
       return h('div', { className: 'rcua-card', 'data-rcua-host': hostItem.serverName || String(index) }, [
         h('div', { key: 'head', className: 'rcua-card-head' }, [
           h('div', { key: 'info', className: 'rcua-card-info' }, [
             h('div', { key: 'name', className: 'rcua-card-name' }, [
               h('span', { key: 'srv' }, hostItem.serverName || t('hostUnnamed')),
               h('span', { key: 'proto', className: 'rcua-badge' }, `${hostItem.useSsl ? 'HTTPS' : 'HTTP'}:${hostItem.port || 5985}`),
+              isRamMode
+                ? h('span', {
+                  key: 'ram',
+                  className: `rcua-badge ${ramActive ? 'rcua-badge--ok' : 'rcua-badge--warn'}`,
+                }, ramActive ? fmt(t('ramBadgeActive'), { mins: ramMinutesLeft }) : t('ramBadgeClosed'))
+                : null,
               statusInfo
                 ? h('span', {
                   key: 'st',
@@ -1046,7 +1221,7 @@ window.__ModuleLoader__.load({
               key: 'test',
               type: 'button',
               className: 'rcua-btn',
-              disabled: disabled || testState?.busy || !String(hostItem.host || '').trim() || Boolean(connectionError),
+              disabled: disabled || testState?.busy || ramBusy || !String(hostItem.host || '').trim() || Boolean(connectionError),
               onClick: onTest,
             }, testState?.busy ? t('testingBtn') : t('testBtn')),
             h('button', {
@@ -1076,6 +1251,88 @@ window.__ModuleLoader__.load({
           ? h('div', { key: 'testErr', role: 'alert', className: 'rcua-status-line rcua-status-line--error' }, testState.error)
           : null,
         connectionError ? h('div', { key: 'connectionErr', id: `rcua-err-${uid}`, className: 'rcua-status-line rcua-status-line--error', role: 'alert' }, connectionError) : null,
+
+        isRamMode ? h('div', { key: 'ramPanel', className: 'rcua-ram-box' }, [
+          h('div', { key: 'ramHead', className: 'rcua-ram-head' }, [
+            h('span', { key: 'title', className: 'rcua-ram-title' }, t('ramPanelTitle')),
+            ramActive ? h('button', {
+              key: 'closeRam',
+              type: 'button',
+              className: 'rcua-btn rcua-btn--danger',
+              disabled: ramBusy,
+              onClick: handleCloseRam,
+            }, ramBusy ? t('ramClosingBtn') : t('ramCloseBtn')) : null,
+          ]),
+          !isSavedRamHost
+            ? h('span', { key: 'saveFirst', className: 'rcua-hint' }, t('ramSaveFirst'))
+            : ramActive
+              ? h('div', { key: 'activeMsg', className: 'rcua-status-line rcua-status-line--ok' }, fmt(t('ramActiveStatus'), {
+                time: ramUntilText,
+                mins: ramMinutesLeft,
+              }))
+              : h(React.Fragment, { key: 'openForm' }, [
+                ramSession?.lastReason === 'auth_failed'
+                  ? h('div', { key: 'authFail', role: 'alert', className: 'rcua-banner rcua-banner--error' }, t('ramAuthFailed'))
+                  : (ramJustExpired ? h('div', { key: 'exp', className: 'rcua-banner rcua-banner--warn' }, t('ramExpiredNotice')) : null),
+                h('div', { key: 'fields', className: 'rcua-grid' }, [
+                  h('div', { key: 'u', className: 'rcua-field' }, [
+                    h('label', { className: 'rcua-label', htmlFor: `rcua-ram-u-${uid}` }, t('credUser')),
+                    h('input', {
+                      id: `rcua-ram-u-${uid}`,
+                      name: 'username',
+                      className: 'rcua-input',
+                      value: ramUser,
+                      disabled: ramBusy,
+                      placeholder: t('linuxUser'),
+                      spellCheck: false,
+                      autoComplete: 'username',
+                      onKeyDown: handleRamInputKeyDown,
+                      onChange: (e) => setRamUser(e.target.value),
+                    }),
+                  ]),
+                  h('div', { key: 'pw', className: 'rcua-field' }, [
+                    h('label', { className: 'rcua-label', htmlFor: `rcua-ram-pw-${uid}` }, t('credPassword')),
+                    h('input', {
+                      id: `rcua-ram-pw-${uid}`,
+                      name: 'password',
+                      type: 'password',
+                      className: 'rcua-input',
+                      value: ramPassword,
+                      disabled: ramBusy,
+                      autoComplete: 'current-password',
+                      onKeyDown: handleRamInputKeyDown,
+                      onChange: (e) => setRamPassword(e.target.value),
+                    }),
+                  ]),
+                  h('div', { key: 'ttl', className: 'rcua-field' }, [
+                    h('label', { className: 'rcua-label', htmlFor: `rcua-ram-ttl-${uid}` }, t('ramTtlLabel')),
+                    h('select', {
+                      id: `rcua-ram-ttl-${uid}`,
+                      className: 'rcua-select',
+                      value: String(ramTtl),
+                      disabled: ramBusy,
+                      onChange: (e) => setRamTtl(Number(e.target.value)),
+                    }, [
+                      h('option', { key: '15', value: '15' }, t('ramTtl15')),
+                      h('option', { key: '30', value: '30' }, t('ramTtl30')),
+                      h('option', { key: '60', value: '60' }, t('ramTtl60')),
+                      h('option', { key: '120', value: '120' }, t('ramTtl120')),
+                      h('option', { key: '240', value: '240' }, t('ramTtl240')),
+                    ]),
+                  ]),
+                  h('div', { key: 'act', className: 'rcua-field', style: { justifyContent: 'flex-end' } }, [
+                    h('button', {
+                      type: 'button',
+                      className: 'rcua-btn rcua-btn--primary',
+                      disabled: ramBusy || Boolean(connectionError),
+                      onClick: handleOpenRam,
+                    }, ramBusy ? t('ramOpeningBtn') : t('ramOpenBtn')),
+                  ]),
+                ]),
+              ]),
+          ramError ? h('div', { key: 're', role: 'alert', className: 'rcua-banner rcua-banner--error' }, ramError) : null,
+          ramNotice ? h('div', { key: 'rn', role: 'status', className: 'rcua-banner rcua-banner--ok' }, ramNotice) : null,
+        ]) : null,
 
         isEditing ? h('div', { key: 'body', className: 'rcua-details-body' }, [
           h('div', { key: 'grid', className: 'rcua-grid' }, [
@@ -1147,23 +1404,84 @@ window.__ModuleLoader__.load({
                 onClick: () => onUpdate({ skipCaCheck: false, skipCnCheck: false }),
               }, t('linuxRestoreTls')) : null,
             ]),
-            h('div', { key: 'cred', className: 'rcua-field rcua-field--full' }, [
-              h('label', { className: 'rcua-label', htmlFor: `rcua-cred-${uid}` }, t(isLinux ? 'linuxPath' : 'fieldCredPath')),
-              h('input', {
+            h('div', { key: 'cred', className: 'rcua-field rcua-field--full' }, isLinux ? [
+              h('label', { key: 'modeLbl', className: 'rcua-label', htmlFor: `rcua-lmode-${uid}` }, t('linuxModeLabel')),
+              h('select', {
+                key: 'modeSel',
+                id: `rcua-lmode-${uid}`,
+                className: 'rcua-select',
+                value: linuxCredMode,
+                disabled,
+                onChange: (e) => handleLinuxModeChange(e.target.value),
+              }, [
+                h('option', { key: 'ram', value: 'ram' }, t('linuxModeRam')),
+                h('option', { key: 'sso', value: 'sso' }, t('linuxModeSso')),
+                h('option', { key: 'dsh', value: 'dsh' }, t('linuxModeDsh')),
+              ]),
+              linuxCredMode === 'dsh' ? h('input', {
+                key: 'dshInput',
                 id: `rcua-cred-${uid}`,
                 className: 'rcua-input',
                 value: hostItem.credentialPath,
                 disabled,
-                placeholder: t(isLinux ? 'linuxPlaceholder' : 'fieldCredPlaceholder'),
+                placeholder: t('linuxPlaceholder'),
                 'aria-invalid': Boolean(connectionError),
                 'aria-describedby': connectionError ? `rcua-err-${uid}` : `rcua-hint-${uid}`,
                 spellCheck: false,
                 autoComplete: 'off',
                 onChange: (e) => onUpdate({ credentialPath: e.target.value, credentialExists: false }),
+              }) : null,
+              h('span', { key: 'hint', id: `rcua-hint-${uid}`, className: 'rcua-hint' }, linuxCredMode === 'ram'
+                ? t('linuxRamHint')
+                : linuxCredMode === 'sso'
+                  ? t('linuxSso')
+                  : t(!canSaveCredential ? 'linuxUnavailable' : 'linuxProfileHint')),
+              linuxCredMode === 'dsh' && credentials.length > 0 ? h('div', { key: 'quick', className: 'rcua-field' }, [
+                h('select', {
+                  className: 'rcua-select',
+                  value: '',
+                  disabled,
+                  'aria-label': t('credQuickSelect'),
+                  onChange: (e) => {
+                    if (e.target.value) {
+                      onUpdate({ credentialPath: e.target.value, credentialExists: true });
+                    }
+                  },
+                }, [
+                  h('option', { key: 'none', value: '' }, t('credQuickNone')),
+                  ...credentials.map((c) => h('option', { key: c.credentialPath, value: c.credentialPath }, `${c.profile} (${c.credentialPath})`)),
+                ]),
+              ]) : null,
+              linuxCredMode === 'dsh' && canSaveCredential ? h('div', { key: 'credBtnRow' }, [
+                h('button', {
+                  type: 'button',
+                  className: 'rcua-btn',
+                  disabled: disabled || !hostItem.useSsl || hostItem.skipCaCheck || hostItem.skipCnCheck || !hostItem.host.trim() || !authModes.includes(hostItem.auth),
+                  onClick: () => {
+                    setCredProfile(initialProfile);
+                    setCredNotice('');
+                    setCredOpen(true);
+                  },
+                }, t('linuxCreate')),
+                !hostItem.useSsl ? h('div', { key: 'tls', className: 'rcua-hint' }, t('linuxTls')) : null,
+                !hostItem.host.trim() ? h('div', { key: 'host', className: 'rcua-hint' }, fmt(t('valHostRequired'), { index: index + 1 })) : null,
+              ]) : null,
+              credNotice ? h('div', { key: 'cn', role: 'status', className: 'rcua-banner rcua-banner--ok' }, credNotice) : null,
+            ] : [
+              h('label', { className: 'rcua-label', htmlFor: `rcua-cred-${uid}` }, t('fieldCredPath')),
+              h('input', {
+                id: `rcua-cred-${uid}`,
+                className: 'rcua-input',
+                value: hostItem.credentialPath,
+                disabled,
+                placeholder: t('fieldCredPlaceholder'),
+                spellCheck: false,
+                autoComplete: 'off',
+                onChange: (e) => onUpdate({ credentialPath: e.target.value, credentialExists: false }),
               }),
-              h('span', { id: `rcua-hint-${uid}`, className: 'rcua-hint' }, isLinux
-                ? t(!canSaveCredential ? 'linuxUnavailable' : hostItem.credentialPath || hostItem.auth !== 'Kerberos' ? 'linuxProfileHint' : 'linuxSso')
-                : t(hostItem.credentialPath ? (hostItem.credentialExists ? 'credStatusOk' : 'credStatusMissing') : 'credStatusSso')),
+              h('span', { id: `rcua-hint-${uid}`, className: 'rcua-hint' }, t(hostItem.credentialPath
+                ? (hostItem.credentialExists ? 'credStatusOk' : 'credStatusMissing')
+                : 'credStatusSso')),
               credentials.length > 0 ? h('div', { key: 'quick', className: 'rcua-field' }, [
                 h('select', {
                   className: 'rcua-select',
@@ -1180,19 +1498,17 @@ window.__ModuleLoader__.load({
                   ...credentials.map((c) => h('option', { key: c.credentialPath, value: c.credentialPath }, `${c.profile} (${c.credentialPath})`)),
                 ]),
               ]) : null,
-              canWinDpapi || (isLinux && canSaveCredential) ? h('div', { key: 'credBtnRow' }, [
+              canWinDpapi ? h('div', { key: 'credBtnRow' }, [
                 h('button', {
                   type: 'button',
                   className: 'rcua-btn',
-                  disabled: disabled || (isLinux && (!hostItem.useSsl || hostItem.skipCaCheck || hostItem.skipCnCheck || !hostItem.host.trim() || !authModes.includes(hostItem.auth))),
+                  disabled,
                   onClick: () => {
                     setCredProfile(initialProfile);
                     setCredNotice('');
                     setCredOpen(true);
                   },
-                }, t(isLinux ? 'linuxCreate' : 'credCreateToggle')),
-                isLinux && !hostItem.useSsl ? h('div', { key: 'tls', className: 'rcua-hint' }, t('linuxTls')) : null,
-                isLinux && !hostItem.host.trim() ? h('div', { key: 'host', className: 'rcua-hint' }, fmt(t('valHostRequired'), { index: index + 1 })) : null,
+                }, t('credCreateToggle')),
               ]) : null,
               credNotice ? h('div', { key: 'cn', role: 'status', className: 'rcua-banner rcua-banner--ok' }, credNotice) : null,
             ]),
@@ -1430,6 +1746,8 @@ window.__ModuleLoader__.load({
       const [draft, setDraft] = React.useState(null);
       const [credentials, setCredentials] = React.useState([]);
       const [policies, setPolicies] = React.useState({});
+      const [ramSessions, setRamSessions] = React.useState({});
+      const [nowMs, setNowMs] = React.useState(() => Date.now());
       const [editingUids, setEditingUids] = React.useState(() => new Set());
       const [testResults, setTestResults] = React.useState({});
 
@@ -1441,12 +1759,25 @@ window.__ModuleLoader__.load({
         };
       }, []);
 
+      const hasActiveRam = React.useMemo(
+        () => Object.values(ramSessions).some((s) => s?.active && s.expiresAt > nowMs),
+        [ramSessions, nowMs]
+      );
+
+      React.useEffect(() => {
+        if (!hasActiveRam) return undefined;
+        const id = setInterval(() => setNowMs(Date.now()), 15000);
+        return () => clearInterval(id);
+      }, [hasActiveRam]);
+
       const applyStateData = React.useCallback((data) => {
         const cloned = cloneDraft(data.config);
         setSavedDraft(cloned);
         setDraft(cloneDraft(data.config));
         setCredentials(Array.isArray(data.credentials) ? data.credentials : []);
         setPolicies(data.policies && typeof data.policies === 'object' ? data.policies : {});
+        setRamSessions(data.ramSessions && typeof data.ramSessions === 'object' ? data.ramSessions : {});
+        setNowMs(Date.now());
         setServerMeta({
           canEdit: Boolean(data.canEdit),
           canSaveCredential: Boolean(data.canSaveCredential),
@@ -1548,6 +1879,10 @@ window.__ModuleLoader__.load({
             ...prev,
             [uid]: { busy: false, result: res.status, error: '' },
           }));
+          if (res.ramSession) {
+            setNowMs(Date.now());
+            setRamSessions((prev) => ({ ...prev, [hostItem.serverName]: res.ramSession }));
+          }
         } catch (err) {
           if (!mountedRef.current) return;
           setTestResults((prev) => ({
@@ -1555,6 +1890,45 @@ window.__ModuleLoader__.load({
             [uid]: { busy: false, result: null, error: err.message },
           }));
         }
+      };
+
+      const handleOpenRamSession = async (hostItem, { userName, password, ttlMinutes }) => {
+        const uid = hostItem._uid;
+        const res = await callApi('openRamSession', {
+          hostConfig: stripUiFieldsForHost(hostItem),
+          userName,
+          password,
+          ttlMinutes,
+        });
+        if (!mountedRef.current) return res;
+        setNowMs(Date.now());
+        if (res.ramSession) {
+          setRamSessions((prev) => ({ ...prev, [hostItem.serverName]: res.ramSession }));
+        }
+        if (res.status) {
+          setTestResults((prev) => ({
+            ...prev,
+            [uid]: { busy: false, result: res.status, error: '' },
+          }));
+        }
+        return res;
+      };
+
+      const handleCloseRamSession = async (hostItem) => {
+        const uid = hostItem._uid;
+        const res = await callApi('closeRamSession', { serverName: hostItem.serverName });
+        if (!mountedRef.current) return res;
+        setNowMs(Date.now());
+        if (res.ramSession) {
+          setRamSessions((prev) => ({ ...prev, [hostItem.serverName]: res.ramSession }));
+        }
+        setTestResults((prev) => {
+          if (!prev[uid]) return prev;
+          const next = { ...prev };
+          delete next[uid];
+          return next;
+        });
+        return res;
       };
 
       const handlePolicyAction = async (hostItem, policyAction, appName) => {
@@ -1680,35 +2054,54 @@ window.__ModuleLoader__.load({
           : null,
 
         draft && draft.hosts.length > 0
-          ? h('div', { key: 'hosts', className: 'rcua-hosts' }, draft.hosts.map((hostItem, idx) => h(HostCard, {
-            key: hostItem._uid,
-            hostItem,
-            index: idx,
-            isEditing: editingUids.has(hostItem._uid),
-            disabled: saving || readOnly,
-            canWinDpapi,
-            isLinux,
-            canSaveCredential: serverMeta.canSaveCredential,
-            Portal,
-            credentials,
-            policy: policies[hostItem.serverName],
-            testState: testResults[hostItem._uid],
-            t,
-            onToggleEdit: () => setEditingUids((prev) => {
-              const next = new Set(prev);
-              if (next.has(hostItem._uid)) next.delete(hostItem._uid);
-              else next.add(hostItem._uid);
-              return next;
-            }),
-            onUpdate: (patch) => handleUpdateHost(hostItem._uid, patch),
-            onRemove: () => handleRemoveHost(hostItem._uid),
-            onTest: () => handleTestHost(hostItem),
-            onCredentialSaved: (item) => setCredentials((prev) => {
-              const filtered = prev.filter((x) => x.credentialPath !== item.credentialPath);
-              return [...filtered, item].sort((a, b) => a.profile.localeCompare(b.profile));
-            }),
-            onPolicyAction: handlePolicyAction,
-          })))
+          ? h('div', { key: 'hosts', className: 'rcua-hosts' }, draft.hosts.map((hostItem, idx) => {
+            const cleanItem = stripUiFieldsForHost(hostItem);
+            const isSavedRamHost = isLinux && cleanItem.credentialPath === 'ram' && Boolean(
+              savedDraft?.hosts?.some((saved) => {
+                const s = stripUiFieldsForHost(saved);
+                return s.credentialPath === 'ram'
+                  && s.serverName === cleanItem.serverName
+                  && s.host === cleanItem.host
+                  && s.port === cleanItem.port
+                  && s.useSsl === cleanItem.useSsl
+                  && s.auth === cleanItem.auth;
+              })
+            );
+            return h(HostCard, {
+              key: hostItem._uid,
+              hostItem,
+              index: idx,
+              isEditing: editingUids.has(hostItem._uid),
+              disabled: saving || readOnly,
+              canWinDpapi,
+              isLinux,
+              canSaveCredential: serverMeta.canSaveCredential,
+              isSavedRamHost,
+              ramSession: ramSessions[hostItem.serverName],
+              nowMs,
+              Portal,
+              credentials,
+              policy: policies[hostItem.serverName],
+              testState: testResults[hostItem._uid],
+              t,
+              onToggleEdit: () => setEditingUids((prev) => {
+                const next = new Set(prev);
+                if (next.has(hostItem._uid)) next.delete(hostItem._uid);
+                else next.add(hostItem._uid);
+                return next;
+              }),
+              onUpdate: (patch) => handleUpdateHost(hostItem._uid, patch),
+              onRemove: () => handleRemoveHost(hostItem._uid),
+              onTest: () => handleTestHost(hostItem),
+              onCredentialSaved: (item) => setCredentials((prev) => {
+                const filtered = prev.filter((x) => x.credentialPath !== item.credentialPath);
+                return [...filtered, item].sort((a, b) => a.profile.localeCompare(b.profile));
+              }),
+              onPolicyAction: handlePolicyAction,
+              onOpenRamSession: handleOpenRamSession,
+              onCloseRamSession: handleCloseRamSession,
+            });
+          }))
           : null,
 
         draft ? h('details', { key: 'global', className: 'rcua-details' }, [

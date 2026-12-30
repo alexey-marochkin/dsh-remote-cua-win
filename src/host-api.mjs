@@ -11,6 +11,7 @@ import {
   DEFAULT_TASK_NAME,
   DEFAULT_TOOL_CALL_TIMEOUT_MS,
   PIPE_PREFIX_PATTERN,
+  RAM_CREDENTIAL_MARKER,
   SUPPORTED_AUTH_MODES,
   SUPPORTED_TOOL_LOADING,
   SUPPORTED_TRANSPORTS,
@@ -20,7 +21,18 @@ import {
   validateLinuxTarget,
   validateServerName,
 } from './config.mjs';
-import { linuxCredentialState, readLinuxCredential, saveLinuxCredential } from './linux-credentials.mjs';
+import {
+  DEFAULT_RAM_TTL_MINUTES,
+  MAX_RAM_TTL_MINUTES,
+  MIN_RAM_TTL_MINUTES,
+  clearRamCredential,
+  getRamCredentialState,
+  linuxCredentialState,
+  openRamCredential,
+  readLinuxCredential,
+  saveLinuxCredential,
+  syncRamCredentialsWithTargets,
+} from './linux-credentials.mjs';
 import { readPackageVersion } from './mcp-bridge.mjs';
 import { createPolicyManager } from './policy.mjs';
 import { createTransport } from './transports/index.mjs';
@@ -480,9 +492,16 @@ async function buildStatePayload(ctx, currentConfig, env, platform) {
     : { credentials: listSavedCredentialFiles(env), canSaveCredential: platform === 'win32' };
 
   const policies = {};
+  const ramSessions = {};
   for (const hostEntry of uiConfig.hosts) {
     if (platform === 'linux') {
-      hostEntry.credentialExists = credentialState.credentials.some((c) => c.credentialPath === hostEntry.credentialPath);
+      if (hostEntry.credentialPath === RAM_CREDENTIAL_MARKER) {
+        const ramState = getRamCredentialState(hostEntry);
+        ramSessions[hostEntry.serverName] = ramState;
+        hostEntry.credentialExists = Boolean(ramState?.active);
+      } else {
+        hostEntry.credentialExists = credentialState.credentials.some((c) => c.credentialPath === hostEntry.credentialPath);
+      }
     }
     try {
       const pm = createPolicyManager({
@@ -505,6 +524,7 @@ async function buildStatePayload(ctx, currentConfig, env, platform) {
     ok: true,
     config: uiConfig,
     policies,
+    ...(platform === 'linux' ? { ramSessions } : {}),
     ...credentialState,
     canEdit: Boolean(configEditor && entry && typeof configEditor.editRow === 'function'),
     platform,
@@ -529,8 +549,8 @@ export function createHostApiHandler(ctx, currentConfig = {}, deps = {}) {
       // Не раскрываем переменные окружения вместо имени профиля DSH.
       if (platform === 'linux') validateLinuxTarget(entry);
       const target = resolveTargetConfig(entry, env);
-      if (platform !== 'linux' && (/^dsh:/i.test(target.credentialPath) || target.auth.toLowerCase() === 'ntlm')) {
-        throw new Error('Профили dsh: и явный режим NTLM поддерживаются только на Linux.');
+      if (platform !== 'linux' && (/^(?:dsh:|ram$)/i.test(target.credentialPath) || target.auth.toLowerCase() === 'ntlm')) {
+        throw new Error('Профили dsh:, режим ram и явный режим NTLM поддерживаются только на Linux.');
       }
       return target;
     } catch (err) {
@@ -573,10 +593,12 @@ export function createHostApiHandler(ctx, currentConfig = {}, deps = {}) {
                 409
               );
             }
+            const nextTargets = [];
             if (nextConfig.host) {
               for (const host of [nextConfig, ...nextConfig.additionalHosts]) {
                 const target = connectionTarget(host);
-                if (platform === 'linux' && target.credentialPath) {
+                nextTargets.push(target);
+                if (platform === 'linux' && target.credentialPath && target.credentialPath !== RAM_CREDENTIAL_MARKER) {
                   try {
                     await readLinuxCredential(ctx, target);
                   } catch (err) {
@@ -585,22 +607,117 @@ export function createHostApiHandler(ctx, currentConfig = {}, deps = {}) {
                 }
               }
             }
+            if (platform === 'linux') {
+              syncRamCredentialsWithTargets(nextTargets);
+            }
             await configEditor.editRow(entry, () => nextConfig);
+            const nextUi = configToUiState(nextConfig, env, platform);
+            const ramSessions = {};
+            if (platform === 'linux') {
+              for (const hostEntry of nextUi.hosts) {
+                if (hostEntry.credentialPath === RAM_CREDENTIAL_MARKER) {
+                  const ramState = getRamCredentialState(hostEntry);
+                  ramSessions[hostEntry.serverName] = ramState;
+                  hostEntry.credentialExists = Boolean(ramState?.active);
+                }
+              }
+            }
             return {
               ok: true,
-              config: configToUiState(nextConfig, env, platform),
+              config: nextUi,
+              ...(platform === 'linux' ? { ramSessions } : {}),
             };
           }));
 
         case 'testHost': {
           const validated = validateAndBuildHostEntry(body.hostConfig, 0);
           const target = connectionTarget(validated);
+          const isLinuxRam = platform === 'linux' && target.credentialPath === RAM_CREDENTIAL_MARKER;
           const transport = platform === 'linux'
-            ? transportFactory(target, { getCredential: () => readLinuxCredential(ctx, target) })
+            ? transportFactory(target, {
+                getCredential: () => readLinuxCredential(ctx, target),
+                onAuthFailure: isLinuxRam ? () => clearRamCredential(target.serverName, 'auth_failed') : undefined,
+              })
             : transportFactory(target);
           const status = await transport.queryStatus(request.signal);
-          return jsonResponse({ ok: true, status });
+          return jsonResponse({
+            ok: true,
+            status,
+            ...(isLinuxRam ? { ramSession: getRamCredentialState(target) } : {}),
+          });
         }
+
+        case 'openRamSession':
+          return jsonResponse(await serialized(async () => {
+            if (platform !== 'linux') {
+              throw new ApiError('Временная сессия в ОЗУ поддерживается только на Linux.', 400);
+            }
+            const validated = validateAndBuildHostEntry(body.hostConfig, 0);
+            const target = connectionTarget(validated);
+            if (target.credentialPath !== RAM_CREDENTIAL_MARKER) {
+              throw new ApiError('Выберите режим временной сессии в ОЗУ (ram) для этого хоста.', 400);
+            }
+            const username = typeof body.userName === 'string' ? body.userName.trim() : '';
+            const rawPassword = typeof body.password === 'string' ? body.password : '';
+            const ttlMinutes = Number(body.ttlMinutes ?? DEFAULT_RAM_TTL_MINUTES);
+            if (!username || !rawPassword.trim()) {
+              throw new ApiError('Укажите пользователя и непустой пароль.', 400);
+            }
+            if (!Number.isInteger(ttlMinutes) || ttlMinutes < MIN_RAM_TTL_MINUTES || ttlMinutes > MAX_RAM_TTL_MINUTES) {
+              throw new ApiError(`Срок временной сессии должен быть целым числом от ${MIN_RAM_TTL_MINUTES} до ${MAX_RAM_TTL_MINUTES} минут.`, 400);
+            }
+
+            clearRamCredential(target.serverName, 'manual');
+            const tempBuf = Buffer.from(rawPassword, 'utf8');
+            try {
+              const probeTransport = transportFactory(target, {
+                getCredential: async () => ({ username, password: tempBuf.toString('utf8') }),
+              });
+              const status = await probeTransport.queryStatus(request.signal);
+              if (status?.ok !== true) {
+                if (status?.error === 'AUTH_FAILED') {
+                  clearRamCredential(target.serverName, 'auth_failed');
+                }
+                return {
+                  ok: true,
+                  activated: false,
+                  status,
+                  ramSession: getRamCredentialState(target),
+                };
+              }
+              const ramSession = openRamCredential(target, {
+                userName: username,
+                password: tempBuf.toString('utf8'),
+                ttlMinutes,
+              });
+              return {
+                ok: true,
+                activated: true,
+                status,
+                ramSession,
+              };
+            } finally {
+              tempBuf.fill(0);
+            }
+          }));
+
+        case 'closeRamSession':
+          return jsonResponse(await serialized(async () => {
+            if (platform !== 'linux') {
+              throw new ApiError('Временная сессия в ОЗУ поддерживается только на Linux.', 400);
+            }
+            let serverName;
+            try {
+              serverName = validateServerName(body.serverName ?? body.hostConfig?.serverName, DEFAULT_SERVER_NAME);
+            } catch (err) {
+              throw new ApiError(err.message, 400);
+            }
+            clearRamCredential(serverName, 'manual');
+            return {
+              ok: true,
+              ramSession: { active: false, lastReason: 'manual', closedAt: Date.now() },
+            };
+          }));
 
         case 'saveCredential':
           return jsonResponse(await serialized(async () => {

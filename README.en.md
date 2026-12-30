@@ -30,7 +30,7 @@ Local Windows PC (DeepSeek Harness)
 | --- | --- | --- |
 | **Client (running DSH)** | **Windows 10 / 11 / Server 2019+** | Transport v1 (`WinRM / PSRP` + `DPAPI`) relies on Windows PowerShell WSMan & DPAPI. |
 | **Remote target host** | **Windows 10 / 11 / Server 2019 / 2022 / 2025 (x64)** | Uses UI Automation, `PrintWindow(2)`, and `.NET Framework 4.8`. |
-| **Linux client (0.3.0 preview)** | Python 3.10+, Node 22+, DSH with `createMcpToolDefinition` | Windows targets only. macOS clients are not supported. |
+| **Linux client (0.3.0+, RAM sessions in 0.4.0)** | Python 3.10+, Node 22+, DSH with `createMcpToolDefinition` | Windows targets only. macOS clients are not supported. |
 
 ### Linux client setup
 
@@ -43,7 +43,12 @@ python3 -m venv "$v"
 "$v/bin/python" -m pip check
 ```
 
-Alternatively set an absolute `REMOTE_CUA_PYTHON` in the DSH service environment. HTTP/5985 requires Kerberos SSO with message encryption and a valid ticket. For explicit credentials select verified HTTPS/5986 and save a `dsh:name` profile in DSH Credentials. No Basic, CredSSP or disabled certificate checks. Standalone Linux CLI supports `--auth Kerberos` without a profile. Linux tools register eagerly. WinRM identity must own the Windows CUA session and pipe. Allow two concurrent WinRM shells. Status can start the installed host task. Application grants require DSH approval. Protocol tests use simulated Windows responses; live Linux-to-Windows desktop control remains unverified. No general PowerShell shell is exposed.
+Alternatively set an absolute `REMOTE_CUA_PYTHON` in the DSH service environment. Three credential modes are supported on Linux:
+- **Timed RAM session (`ram`, 0.4.0+)** — credentials are unlocked via the Web UI (mobile password manager autofill friendly), kept strictly in DSH process RAM with a timer (`15m`–`4h`), never written to disk, and wiped immediately (`Buffer.fill(0)` + active tunnel teardown) on expiration, manual close, or the first `401` authentication failure. Works over HTTP/5985 with mandatory PSRP message encryption (`Negotiate`/`Kerberos`/`NTLM`) and verified HTTPS/5986.
+- **Kerberos SSO (empty)** — uses an active Kerberos ticket with mandatory message encryption.
+- **Persistent DSH Credentials (`dsh:name`)** — requires verified HTTPS/5986.
+
+No Basic, CredSSP, persistent HTTP passwords, or disabled certificate checks. Standalone Linux CLI supports `--auth Kerberos` without a profile. Linux tools register eagerly. WinRM identity must own the Windows CUA session and pipe. Allow two concurrent WinRM shells. Status can start the installed host task. Application grants require DSH approval. No general PowerShell shell is exposed.
 
 ---
 

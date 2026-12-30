@@ -17,6 +17,8 @@ from threading import Event
 READY = '__REMOTE_CUA_TUNNEL_READY__ '
 FIELDS = {'mode', 'host', 'port', 'useSsl', 'auth', 'pipePrefix', 'taskName'}
 ERROR = 'PSRP_FAILED: проверьте настройки WinRM, зависимости и доступ к CUA Host.'
+AUTH_ERROR = 'AUTH_FAILED: сервер отклонил учётные данные WinRM.'
+AUTH_EXIT_CODE = 2
 
 
 # Отделяем имена и реквизиты от кода; запрещаем подмену URL и ослабление защиты.
@@ -43,13 +45,11 @@ def connection_options(config):
         raise ValueError
     username, password = config.get('username'), config.get('password')
     if 'username' in config or 'password' in config:
-        if not tls or not isinstance(username, str) or not username.strip():
+        if not isinstance(username, str) or not username.strip():
             raise ValueError
         if not isinstance(password, str) or not password:
             raise ValueError
-    elif auth == 'ntlm':
-        raise ValueError
-    if not tls and auth != 'kerberos':
+    elif auth != 'kerberos':
         raise ValueError
     return dict(server=host, port=port, ssl=tls, auth=auth, username=username, password=password,
                 cert_validation=True, encryption='auto' if tls else 'always', no_proxy=True,
@@ -228,11 +228,15 @@ def main(lines, output, errors, stop):
     except BrokenPipeError:
         # Не заставляем Python повторно сбрасывать сломанный stdout при завершении.
         raise
-    except Exception:
+    except Exception as exc:
+        from pypsrp.exceptions import AuthenticationError
+
+        is_auth = isinstance(exc, AuthenticationError)
+        msg = AUTH_ERROR if is_auth else ERROR
         if not status:
-            errors.write((ERROR + '\n').encode('utf-8'))
-            return 1
-        response = {'ok': False, 'error': 'PSRP_FAILED', 'message': ERROR}
+            errors.write((msg + '\n').encode('utf-8'))
+            return AUTH_EXIT_CODE if is_auth else 1
+        response = {'ok': False, 'error': 'AUTH_FAILED' if is_auth else 'PSRP_FAILED', 'message': msg}
     output.write((json.dumps(response, ensure_ascii=False) + '\n').encode('utf-8'))
     output.flush()
     return 0

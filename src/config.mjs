@@ -15,8 +15,9 @@ export const DEFAULT_PIPE_PREFIX = 'devos-remote-cua';
 export const DEFAULT_TASK_NAME = 'DevOS-RemoteCua-SessionHost';
 export const DEFAULT_STARTUP_TIMEOUT_MS = 30000;
 export const DEFAULT_TOOL_CALL_TIMEOUT_MS = 300000;
+export const RAM_CREDENTIAL_MARKER = 'ram';
 
-// На Linux не ослабляем TLS, а для HTTP допускаем только SSO с шифрованием Kerberos.
+// На Linux не ослабляем TLS; для HTTP допускаем только Kerberos SSO или временную сессию в ОЗУ (ram) с шифрованием PSRP.
 export function validateLinuxTarget(target) {
   const { host, port, auth, credentialPath, useSsl, skipCaCheck, skipCnCheck } = target;
   if (!host || (!isIP(host) && (host.length > 253 || host.split('.').some(s => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(s))))) {
@@ -25,9 +26,16 @@ export function validateLinuxTarget(target) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Некорректный порт WinRM.');
   if (skipCaCheck || skipCnCheck) throw new Error('Linux: отключение проверки TLS не поддерживается.');
   if (!['Kerberos', 'Negotiate', 'NTLM'].includes(auth)) throw new Error('Linux: выберите Kerberos, Negotiate или NTLM.');
-  if (!useSsl && (auth !== 'Kerberos' || credentialPath)) throw new Error('WinRM HTTP разрешён только с Kerberos SSO без пароля.');
-  if (credentialPath && !/^dsh:[A-Za-z0-9_.-]+$/.test(credentialPath)) throw new Error('На Linux используйте профиль DSH Credentials, не DPAPI.');
-  if (!credentialPath && auth !== 'Kerberos') throw new Error('Выберите профиль DSH Credentials или Kerberos SSO.');
+  const isRam = credentialPath === RAM_CREDENTIAL_MARKER;
+  if (credentialPath && !isRam && !/^dsh:[A-Za-z0-9_.-]+$/.test(credentialPath)) {
+    throw new Error('На Linux укажите ram (сессия в ОЗУ), профиль dsh:имя или пустое значение для Kerberos SSO.');
+  }
+  if (!credentialPath && auth !== 'Kerberos') {
+    throw new Error('Выберите временную сессию в ОЗУ (ram), профиль DSH Credentials или Kerberos SSO.');
+  }
+  if (!useSsl && !isRam && (auth !== 'Kerberos' || credentialPath)) {
+    throw new Error('WinRM HTTP разрешён только с Kerberos SSO или временной сессией в ОЗУ (ram) с шифрованием сообщений.');
+  }
 }
 
 /**
@@ -127,7 +135,9 @@ export function resolveTargetConfig(input = {}, env = process.env) {
   }
 
   const rawCredential = String(input.credentialPath ?? env.REMOTE_CUA_CREDENTIAL_PATH ?? '').trim();
-  const credentialPath = /^dsh:/i.test(rawCredential) ? rawCredential : expandUserPath(rawCredential, env);
+  const credentialPath = /^dsh:/i.test(rawCredential)
+    ? rawCredential
+    : (rawCredential.toLowerCase() === RAM_CREDENTIAL_MARKER ? RAM_CREDENTIAL_MARKER : expandUserPath(rawCredential, env));
 
   const pipePrefix = String(input.pipePrefix ?? env.REMOTE_CUA_PIPE_PREFIX ?? DEFAULT_PIPE_PREFIX).trim();
   if (!PIPE_PREFIX_PATTERN.test(pipePrefix)) {

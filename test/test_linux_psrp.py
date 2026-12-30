@@ -43,7 +43,8 @@ class LinuxPsrpTests(unittest.TestCase):
     def test_refuse_unsafe_config(self):
         for change in [dict(auth='Negotiate'), dict(auth='ntlm'), dict(auth='Basic', useSsl=True),
                        dict(auth='Default'), dict(auth='Credssp'), dict(skipCaCheck=True), dict(skipCnCheck=True),
-                       dict(username='demo', password='pw'), dict(useSsl=True, password='pw'), dict(port=True),
+                       dict(username='demo'), dict(password='pw'), dict(username=' ', password='pw'),
+                       dict(username='demo', password=''), dict(useSsl=True, password='pw'), dict(port=True),
                        dict(useSsl='false'), dict(host='host@other'), dict(host='host/path'), dict(taskName='*'),
                        dict(pipePrefix='foo/bar'), dict(script='test'), dict(mode='exec')]:
             with self.subTest(change=change), self.assertRaises(ValueError):
@@ -52,11 +53,12 @@ class LinuxPsrpTests(unittest.TestCase):
         self.assertEqual(json.loads(self.out.getvalue())['error'], 'PSRP_FAILED')
         self.open.assert_not_called()
 
-    # Создание requests.Session не инициирует аутентификацию; проверяем и повторное создание.
+    # Создание requests.Session не инициирует аутентификацию; проверяем и шифрованный HTTP с реквизитами.
     def test_wsman_transport(self):
-        for config in [CONFIG, TLS, dict(TLS, auth='Negotiate'), dict(TLS, auth='Kerberos')]:
+        http_ram = dict(CONFIG, auth='Negotiate', username='demo', password='synthetic-secret')
+        for config in [CONFIG, http_ram, TLS, dict(TLS, auth='Negotiate'), dict(TLS, auth='Kerberos')]:
             options = client.connection_options(config)
-            with self.subTest(auth=config['auth']), client.pipeline(options, client.load_scripts()['ps']) as ps:
+            with self.subTest(auth=config['auth'], ssl=config['useSsl']), client.pipeline(options, client.load_scripts()['ps']) as ps:
                 transport = ps.runspace_pool.connection.transport
                 self.assertEqual(transport.wrap_required, not config['useSsl'])
                 self.assertIs(transport.cert_validation, True)
@@ -65,7 +67,8 @@ class LinuxPsrpTests(unittest.TestCase):
                     self.assertEqual(session.auth.auth_provider, config['auth'].lower())
                     self.assertFalse(session.auth.delegate)
                     if not config['useSsl']:
-                        self.assertIsNone(session.auth.password)
+                        self.assertEqual(session.auth.password, config.get('password'))
+                        self.assertTrue(session.auth.wrap_required)
                         response = Mock(headers={'Content-Type': 'application/soap+xml'})
                         with self.assertRaises(ValueError):
                             session.hooks['response'][0](response)
@@ -201,6 +204,23 @@ class LinuxPsrpTests(unittest.TestCase):
         for line in [client.READY + '{"ok":true}', 'diagnostic', '{"ok":true}', REQUEST + '\n' + REPLY]:
             with self.subTest(line=line), self.assertRaises(ValueError):
                 client.mcp_line(line)
+
+    # Отказ аутентификации сигнализирует AUTH_FAILED / код 2 без утечки секрета в stdout или stderr.
+    def test_auth_error_signal(self):
+        from pypsrp.exceptions import AuthenticationError
+
+        http_ram = dict(CONFIG, auth='Negotiate', username='demo', password='synthetic-secret')
+        with patch.object(RunspacePool, 'open', side_effect=AuthenticationError('synthetic-secret rejected')):
+            self.assertEqual(self.run_client(http_ram), 0)
+            parsed = json.loads(self.out.getvalue())
+            self.assertEqual(parsed['ok'], False)
+            self.assertEqual(parsed['error'], 'AUTH_FAILED')
+            self.assertNotIn('synthetic-secret', json.dumps(parsed))
+
+            self.out, self.err = io.BytesIO(), io.BytesIO()
+            self.assertEqual(self.run_client(dict(http_ram, mode='tunnel'), REQUEST), client.AUTH_EXIT_CODE)
+            self.assertFalse(self.out.getvalue())
+            self.assertNotIn(b'synthetic-secret', self.err.getvalue())
 
 
 if __name__ == '__main__':

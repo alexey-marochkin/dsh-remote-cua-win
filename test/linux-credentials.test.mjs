@@ -2,7 +2,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHostApiHandler, HOST_API_ROUTE } from '../src/host-api.mjs';
-import { linuxCredentialState, readLinuxCredential, saveLinuxCredential } from '../src/linux-credentials.mjs';
+import {
+  clearRamCredential,
+  getRamCredentialState,
+  linuxCredentialState,
+  onRamCredentialCleared,
+  openRamCredential,
+  readLinuxCredential,
+  saveLinuxCredential,
+  syncRamCredentialsWithTargets,
+} from '../src/linux-credentials.mjs';
 
 const target = {
   host: 'win.example.test', serverName: 'win_01', port: 5986, useSsl: true,
@@ -132,9 +141,107 @@ test('Host API: Linux использует только DSH, не передаё
   assert.equal(connections, 2);
 });
 
-test('На Windows ссылка DSH не попадает в транспорт WinRM и XML', async () => {
+test('На Windows ссылка DSH и режим ram не попадают в транспорт WinRM и XML', async () => {
   const handler = createHostApiHandler({}, {}, {
     platform: 'win32', env: {}, createTransport: () => assert.fail('Вызов транспорта Windows'),
   });
   assert.equal((await post(handler, 'testHost', { hostConfig: target })).code, 400);
+  assert.equal((await post(handler, 'testHost', { hostConfig: { ...target, useSsl: false, port: 5985, credentialPath: 'ram' } })).code, 400);
+  assert.equal((await post(handler, 'openRamSession', { hostConfig: { ...target, credentialPath: 'ram' }, ...input })).code, 400);
+});
+
+test('ОЗУ-сессия (ram): HTTP Negotiate, таймер, привязка, сброс при AUTH_FAILED и отсутствие секретов в API', async () => {
+  const ramTarget = {
+    host: 'win.example.test', serverName: 'win_ram', port: 5985, useSsl: false,
+    auth: 'Negotiate', credentialPath: 'ram',
+  };
+  let fakeNow = 1_700_000_000_000;
+  const now = () => fakeNow;
+  const clearedReasons = [];
+  const off = onRamCredentialCleared('win_ram', (reason) => clearedReasons.push(reason));
+  try {
+    await assert.rejects(readLinuxCredential({}, ramTarget, now), /не открыта/);
+
+    const state1 = openRamCredential(ramTarget, { userName: input.userName, password: input.password, ttlMinutes: 30 }, now);
+    assert.equal(state1.active, true);
+    assert.equal(state1.ttlMinutes, 30);
+    assert.doesNotMatch(JSON.stringify(state1), /fixture-user|fixture-value/);
+    assert.deepEqual(await readLinuxCredential({}, ramTarget, now), { username: input.userName, password: input.password });
+
+    // Смена привязки хоста сбрасывает ОЗУ-сессию
+    await assert.rejects(readLinuxCredential({}, { ...ramTarget, host: 'other.example.test' }, now), /сброшена/);
+    assert.equal(getRamCredentialState(ramTarget, now).active, false);
+    assert.equal(clearedReasons.at(-1), 'config_changed');
+
+    // Истечение таймера
+    openRamCredential(ramTarget, { userName: input.userName, password: input.password, ttlMinutes: 15 }, now);
+    fakeNow += 15 * 60_000;
+    await assert.rejects(readLinuxCredential({}, ramTarget, now), /истекла/);
+    assert.equal(getRamCredentialState(ramTarget, now).lastReason, 'expired');
+
+    // Сброс при смене конфигурации через syncRamCredentialsWithTargets
+    openRamCredential(ramTarget, { userName: input.userName, password: input.password, ttlMinutes: 60 }, now);
+    syncRamCredentialsWithTargets([{ ...ramTarget, port: 5986, useSsl: true }], now);
+    assert.equal(getRamCredentialState(ramTarget, now).active, false);
+
+    // Проверка Host API: openRamSession при AUTH_FAILED не сохраняет пароль, при успехе открывает, при 401 в testHost стирает
+    const entry = { id: 'remote-cua-win', options: { id: 'remote-cua-win', config: ramTarget } };
+    const configEditor = {
+      entries: () => [entry],
+      editRow: async (_, change) => { entry.options.config = change(); },
+    };
+    const ctx = { get: (k) => ({ configEditor })[k] };
+    let nextStatus = { ok: false, error: 'AUTH_FAILED', message: 'AUTH_FAILED' };
+    const handler = createHostApiHandler(ctx, ramTarget, {
+      platform: 'linux',
+      env: {},
+      createTransport: (_ep, { getCredential, onAuthFailure }) => ({
+        async queryStatus() {
+          const cred = await getCredential();
+          assert.equal(cred.username, input.userName);
+          if (nextStatus.error === 'AUTH_FAILED') onAuthFailure?.();
+          return nextStatus;
+        },
+      }),
+    });
+
+    assert.equal((await post(handler, 'saveConfig', { hosts: [ramTarget] })).code, 200);
+    assert.doesNotMatch(JSON.stringify(entry.options.config), /fixture-user|fixture-value|"password"/);
+
+    // Ошибочный пароль: сессия не активируется
+    const denied = await post(handler, 'openRamSession', {
+      hostConfig: ramTarget, userName: input.userName, password: input.password, ttlMinutes: 60,
+    });
+    assert.equal(denied.activated, false);
+    assert.equal(denied.ramSession.active, false);
+    assert.equal(denied.ramSession.lastReason, 'auth_failed');
+
+    // Верный пароль: сессия активируется
+    nextStatus = { ok: true, sessionId: 3, wtsState: 'WTSDisconnected' };
+    const opened = await post(handler, 'openRamSession', {
+      hostConfig: ramTarget, userName: input.userName, password: input.password, ttlMinutes: 60,
+    });
+    assert.equal(opened.activated, true);
+    assert.equal(opened.ramSession.active, true);
+    assert.equal((await post(handler, 'state')).ramSessions.win_ram.active, true);
+
+    // Если позже сервер вернул AUTH_FAILED при проверке — ОЗУ-сессия мгновенно стирается
+    nextStatus = { ok: false, error: 'AUTH_FAILED', message: 'AUTH_FAILED' };
+    const retest = await post(handler, 'testHost', { hostConfig: ramTarget });
+    assert.equal(retest.ramSession.active, false);
+    assert.equal(retest.ramSession.lastReason, 'auth_failed');
+    await assert.rejects(readLinuxCredential({}, ramTarget), /не открыта/);
+
+    // Ручное закрытие сессии
+    nextStatus = { ok: true, sessionId: 3 };
+    await post(handler, 'openRamSession', {
+      hostConfig: ramTarget, userName: input.userName, password: input.password, ttlMinutes: 60,
+    });
+    const closed = await post(handler, 'closeRamSession', { serverName: 'win_ram' });
+    assert.equal(closed.ramSession.active, false);
+    await assert.rejects(readLinuxCredential({}, ramTarget), /не открыта/);
+  } finally {
+    off();
+    clearRamCredential('win_ram', 'manual');
+  }
 });

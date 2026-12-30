@@ -16,6 +16,7 @@ import {
   SUPPORTED_TRANSPORTS,
 } from './config.mjs';
 import { registerHostApi } from './host-api.mjs';
+import { readPackageVersion } from './mcp-bridge.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const MCP_CLI_ENTRY = path.resolve(__dirname, '..', 'bin', 'dsh-remote-cua-mcp.mjs');
@@ -33,7 +34,7 @@ function createHostEntrySchema(defaults = {}) {
     skipCaCheck: z.boolean().default(false).description('Пропустить проверку CA сертификата при самоподписанном WinRM HTTPS'),
     skipCnCheck: z.boolean().default(false).description('Пропустить проверку CN имени сертификата при WinRM HTTPS'),
     auth: z.union(SUPPORTED_AUTH_MODES.map((v) => z.const(v))).default('Negotiate').description('Механизм аутентификации WinRM'),
-    credentialPath: z.string().default('').description('Windows: XML DPAPI. Linux: dsh:профиль или пустое значение для Kerberos SSO.'),
+    credentialPath: z.string().default('').description('Windows: XML DPAPI. Linux: ram (временная сессия в ОЗУ), dsh:профиль (HTTPS) или пусто для Kerberos SSO.'),
     pipePrefix: z.string().default(DEFAULT_PIPE_PREFIX).description('Префикс Named Pipe на удалённом хосте'),
     taskName: z.string().default(DEFAULT_TASK_NAME).description('Имя задачи Планировщика Windows на удалённом хосте'),
     policyPath: z.string().default('').description('Путь к JSON-файлу политики согласия (пусто = %LOCALAPPDATA%\\DevOS\\remote-cua\\policies\\<serverName>.json)'),
@@ -123,7 +124,7 @@ function reportRemoteCuaApiHealth(ctx) {
   const store = globalThis.__DEVOS_API_HEALTH__ || (globalThis.__DEVOS_API_HEALTH__ = Object.create(null));
   store['@devos-dsh/dsh-remote-cua-win'] = {
     ...(store['@devos-dsh/dsh-remote-cua-win'] || {}),
-    host: { version: '0.3.0', ok: missing.length === 0, handles, missing, degraded, checkedAt: Date.now() },
+    host: { version: readPackageVersion(), ok: missing.length === 0, handles, missing, degraded, checkedAt: Date.now() },
   };
 }
 

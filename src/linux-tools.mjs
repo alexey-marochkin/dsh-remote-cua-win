@@ -1,13 +1,16 @@
 // На Linux адаптер MCP работает внутри Host, секреты читает только при создании транспорта.
+import { RAM_CREDENTIAL_MARKER } from './config.mjs';
 import { buildServerInstructions, buildToolDefinitions, createMcpBridgeRuntime } from './mcp-bridge.mjs';
 import { createLinuxTransport } from './transports/linux.mjs';
-import { readLinuxCredential } from './linux-credentials.mjs';
+import { clearRamCredential, onRamCredentialCleared, readLinuxCredential } from './linux-credentials.mjs';
 
 // Состояние согласия и открытый туннель отдельны для каждого агента и хоста.
 export function registerLinuxTools(ctx, target, adapt, options = {}) {
   const sessions = new Map();
+  const isRam = target.credentialPath === RAM_CREDENTIAL_MARKER;
   const transport = options.transport || createLinuxTransport(target, {
     getCredential: () => readLinuxCredential(ctx, target),
+    onAuthFailure: isRam ? () => clearRamCredential(target.serverName, 'auth_failed') : undefined,
   });
   function dispose(agent) {
     const entry = sessions.get(agent);
@@ -20,10 +23,11 @@ export function registerLinuxTools(ctx, target, adapt, options = {}) {
     for (const agent of sessions.keys()) dispose(agent);
   }
   ctx.on('agent/disposed', ({ agent }) => dispose(agent));
-  if (target.credentialPath) ctx.on('credentials/record-updated', key => {
+  if (target.credentialPath && !isRam) ctx.on('credentials/record-updated', key => {
     if (String(key).startsWith('remote-cua-win/')) reset();
   });
-  ctx.effect(() => reset, `remote-cua: ${target.serverName}`);
+  const offRam = isRam ? onRamCredentialCleared(target.serverName, () => reset()) : () => {};
+  ctx.effect(() => () => { offRam(); reset(); }, `remote-cua: ${target.serverName}`);
 
   // Одна операция на сеанс: ответ на запрос согласия не попадёт в соседний вызов.
   async function call(tool, args, exec) {
